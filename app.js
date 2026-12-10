@@ -79,7 +79,7 @@ const STR = {
     previewFail: '재생하지 못했어요. Apple Music 링크로 들어 보세요.',
     previewNone: '이 곡은 미리 듣기를 찾지 못했어요.',
     // 파티 장면 대화창 (12/10 시안)
-    partyIdle: '▶ 누르면 파티가 시작돼!',
+    partyIdle: '▶ 누르고 탄생곡을 들어봐!', // 12/10: '누르면 파티가 시작돼!' → 탄생곡 듣기로
     partyFinding: '파티 준비 중…',
     party1: (date) => `${date}, 이 노래가 세상에 나왔어.`,
     party2: (artist, title) => (artist ? `${artist}의 〈${title}〉!` : `〈${title}〉!`),
@@ -87,8 +87,12 @@ const STR = {
     party3Near: '네 날이랑 가장 가까운 날 나온 노래야.',
     party4: '자, 촛불 끄자. 후—',
     party5: '생일 축하해!',
-    partyNoPreview: (date, meta) => `${date}, ${meta || '이 노래가 나왔어.'} 생일 축하해!`,
-    listen: '전곡 듣기', apple: 'Apple Music에서 듣기', spotify: 'Spotify에서 찾기', youtube: 'YouTube에서 보기',
+    // 12/10: 곡 설명 대사는 '싱글' 같은 유형 없이 나라만 ("한국에서 싱글로 나왔어." → "한국 노래야.")
+    partyFrom: { us: '미국', kr: '한국', jp: '일본', eu: '유럽' },
+    partyCountry: (from) => `${from}에서 발매됐어!`, // 다음 대사 '…태어난 노래야'와 '노래야'가 겹치지 않게
+    partyNoPreview: (date, from) => `${date}에 나온 ${from ? `${from} ` : ''}노래야. 생일 축하해!`,
+    // 12/10: '전곡 듣기' → 여기서 들려주는 게 아니라 앱으로 연결만 한다는 뜻으로
+    listen: '앱에서 듣기↗', apple: 'Apple Music에서 듣기', spotify: 'Spotify에서 찾기', youtube: 'YouTube에서 보기',
     albumArt: (t) => `${t} 앨범 이미지`,
     pickSong: (t) => `${t} 대표곡으로 보기`,
     noArtist: '아티스트 정보 없음',
@@ -137,7 +141,7 @@ const STR = {
     previewAlbum: (t) => `30-second preview of “${t}” from the album`,
     previewFail: 'Couldn’t play it. Try the Apple Music link.',
     previewNone: 'No preview found for this song.',
-    partyIdle: 'Press ▶ to start the party!',
+    partyIdle: 'Press ▶ to hear your birth song!',
     partyFinding: 'Getting the party ready…',
     party1: (date) => `This song came out on ${date}.`,
     party2: (artist, title) => (artist ? `“${title}” by ${artist}!` : `“${title}”!`),
@@ -145,8 +149,11 @@ const STR = {
     party3Near: 'It came out closest to your day.',
     party4: "Let's blow out the candles. Whoosh—",
     party5: 'Happy birthday!',
-    partyNoPreview: (date, meta) => `${date}: ${meta || 'this song came out.'} Happy birthday!`,
-    listen: 'Full song', apple: 'Listen on Apple Music', spotify: 'Find on Spotify', youtube: 'Watch on YouTube',
+    partyFrom: { us: 'an American', kr: 'a Korean', jp: 'a Japanese', eu: 'a European' },
+    partyPlace: { us: 'the US', kr: 'Korea', jp: 'Japan', eu: 'Europe' },
+    partyCountry: (from) => `Released in ${from}!`,
+    partyNoPreview: (date, from) => `${from ? from[0].toUpperCase() + from.slice(1) : 'A'} song from ${date}. Happy birthday!`,
+    listen: 'Listen on↗', apple: 'Listen on Apple Music', spotify: 'Find on Spotify', youtube: 'Watch on YouTube',
     albumArt: (t) => `${t} album art`,
     pickSong: (t) => `Put ${t} on the record`,
     noArtist: 'Unknown artist',
@@ -747,29 +754,16 @@ function spotifySearchUrl(song) {
 }
 
 /* ---------- 파티 장면 (12/10 시안, party.js) ---------- */
-// 한국어 조사 '로/으로': 받침 없거나 ㄹ 받침이면 '로' (싱글로, EP로), 그 외 '으로' (앨범으로)
-function josaRo(word) {
-  const c = word.charCodeAt(word.length - 1);
-  if (c < 0xac00 || c > 0xd7a3) return '로';
-  const jong = (c - 0xac00) % 28;
-  return jong === 0 || jong === 8 ? '로' : '으로';
+/** 곡의 나라 (미국·한국·일본·유럽 중 하나, 없으면 '') → 대사용 말 ("한국" / "a Korean") */
+function partyFrom(song) {
+  const k = [...song.regions].find((r) => r in STR[lang].partyFrom);
+  return k ? t('partyFrom')[k] : '';
 }
-/** 곡 설명 대사 (포스터의 'KR 싱글' 줄 대신). 예: "한국에서 싱글로 나왔어." / "Released as a single in Korea." */
+/** 12초 곡 설명 대사: 나라만 간단히. 예: "한국에서 발매됐어!" / "Released in Korea!" 나라 정보 없으면 '' (대사 건너뜀) */
 function partyMeta(song) {
-  const places = [...song.regions].filter((k) => REGIONS[k] && k !== 'all').map((k) => STR[lang].region[k]);
-  const type = typeName(song);
-  const isSong = song.typeId === 'Q7366';
-  if (lang === 'en') {
-    const where = places.length ? ` in ${places.map((n) => (n.startsWith('United') ? `the ${n}` : n)).join(' and ')}` : '';
-    if (type && !isSong) {
-      const word = type === 'EP' ? 'EP' : type.toLowerCase();
-      return `Released as ${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}${where}.`;
-    }
-    return where ? `Released${where}.` : '';
-  }
-  const where = places.length ? `${places.join(', ')}에서 ` : '';
-  if (type && !isSong) return `${where}${type}${josaRo(type)} 나왔어.`;
-  return where ? `${where}나온 노래야.` : '';
+  const k = [...song.regions].find((r) => r in STR[lang].partyFrom);
+  if (!k) return '';
+  return t('partyCountry', (t('partyPlace') || t('partyFrom'))[k]);
 }
 
 let party = null;
@@ -795,7 +789,7 @@ function mountParty(song) {
     lines: () => ({
       idle: t('partyIdle'),
       finding: t('partyFinding'),
-      noPreview: t('partyNoPreview', date, partyMeta(song)),
+      noPreview: t('partyNoPreview', date, partyFrom(song)),
       l1: t('party1', date),
       l2: t('party2', artistNames(song, 2), songTitle(song)),
       meta: partyMeta(song),

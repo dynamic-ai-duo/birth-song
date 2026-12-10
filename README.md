@@ -2,7 +2,7 @@
 
 > 생일을 넣으면, 그날 세상에 나온 노래를 찾아 준다.
 
-**👉 [jenny-ds.github.io/birth-song](https://jenny-ds.github.io/birth-song/)**
+**👉 [dynamic-ai-duo.github.io/birth-song](https://dynamic-ai-duo.github.io/birth-song/)**
 
 - 연·월·일을 입력하면 그날 발매된 노래를 LP 포스터로 보여 준다.
 - 30초 미리 듣기를 누르면 픽셀 파티가 시작된다.
