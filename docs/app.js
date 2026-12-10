@@ -1,5 +1,5 @@
 /*
- * 탄생곡 찾기 (승지 버전)
+ * 탄생곡 찾기
  * - 곡 목록: Wikidata 데이터를 SPARQL로 조회 (발매일 P577, 일 단위 정밀도만)
  *   QLever(Wikidata 사본, 빠름) 먼저 → 실패하면 Wikidata 공식 서버. 찾은 날짜는 브라우저에 저장
  * - 앨범 이미지: Apple iTunes Search API
@@ -68,7 +68,7 @@ const STR = {
     errMin: (y) => `${y}년 이후 날짜를 입력해 주세요.`,
     heroLabel: '나의 인생곡을 들어봐!', // 포스터 날짜 위 문구 (12/8: song for you! → 날짜·노래 맥락 강조)
     loading: '그날 나온 노래를 찾고 있어요… (처음 찾는 날짜는 10초 넘게 걸릴 수 있어요)',
-    // 로딩 화면 문구 (12/10, 지수): 몇 초마다 바뀜
+    // 로딩 화면 문구 (12/10): 몇 초마다 바뀜
     loadingMsgs: ['음반을 뒤적이는 중', '그날의 LP를 꺼내는 중', '바늘을 올리는 중', '먼지를 털어 내는 중'],
     loadingTip: '처음 찾는 날짜는 10초 넘게 걸릴 수 있어요',
     nearest: (n, after) => `가장 가까운 날(${n}일 ${after ? '뒤' : '전'})의 탄생곡`,
@@ -185,7 +185,7 @@ const els = {
   explore: $('explore'), listStatus: $('list-status'),
 };
 
-/* ----- 화면 전환 (12/10 승지 요청: 날짜 입력 화면과 결과 화면 분리) -----
+/* ----- 화면 전환 (12/10: 날짜 입력 화면과 결과 화면 분리) -----
  * input: 소개 + 날짜 입력만 / result: 위쪽 로고·KO/EN 띠 + 결과만. 돌아가기는 아래 '다른 날짜 찾기'로 통일 (위 '◀ 날짜 바꾸기'는 모바일에서 눈에 안 띄어 12/10 삭제)
  * 입력 → 결과로 갈 때 방문 기록을 하나 쌓아, 휴대폰 뒤로 가기로도 입력 화면에 돌아오게 함 */
 function setView(view) {
@@ -232,7 +232,7 @@ function formatDate(iso) {
 }
 const typeName = (song) => STR[lang].types[song.typeId] || '';
 const songTitle = (song) => (lang === 'en' ? song.enTitle : song.title) || song.title;
-// 가수명은 언어와 상관없이 영문 (12/8 승지 요청). 영문 이름이 없으면 있는 이름
+// 가수명은 언어와 상관없이 영문 (12/8). 영문 이름이 없으면 있는 이름
 const artistNames = (song, n) => (song.enArtists.length ? song.enArtists : song.artists).slice(0, n).join(', ');
 
 /**
@@ -617,7 +617,7 @@ function showFormError(msg) {
 let redrawStatus = null; // 언어를 바꾸면 지금 안내(로딩·결과 없음·오류)를 그 언어로 다시 그림
 function setLoading(iso) {
   stopAudio();
-  // 12/10 (지수): 입력 화면에서 찾으면 화면은 그대로 두고 입력 아래 픽셀 로딩만 보여 줌. 다 찾으면 결과 화면으로 (search 끝)
+  // 12/10: 입력 화면에서 찾으면 화면은 그대로 두고 입력 아래 픽셀 로딩만 보여 줌. 다 찾으면 결과 화면으로 (search 끝)
   // 결과 화면에서 다시 찾는 경우(앞으로 가기 등)는 원래대로 결과 화면 안 스켈레톤
   if (document.body.dataset.view === 'input') {
     redrawStatus = () => { LoadingScreen.show(`${formatDate(iso)} · ${t('loading')}`, t('loadingMsgs'), t('loadingTip')); }; // 언어를 바꾸면 글자도 바뀜
@@ -1044,7 +1044,7 @@ async function search(iso, preferId = null) {
     if (seq === requestSeq) {
       els.submit.disabled = false;
       LoadingScreen.hide();
-      setView('result'); // 로딩이 끝나면 결과 화면으로 (12/10, 지수)
+      setView('result'); // 로딩이 끝나면 결과 화면으로 (12/10)
       els.result.hidden = false;
     }
   }
