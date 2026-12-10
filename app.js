@@ -1063,6 +1063,23 @@ function shareUrl(iso, reg = 'all', songId = null) {
   return url.toString();
 }
 
+/** 클립보드 복사: Clipboard API가 막힌 브라우저(권한 거부 등)는 예전 방식(execCommand)으로 한 번 더 시도 */
+async function copyText(str) {
+  try {
+    await navigator.clipboard.writeText(str);
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (!ok) throw e;
+  }
+}
+
 async function share() {
   if (!lastResult) return;
   const top = lastResult.hero;
@@ -1078,7 +1095,7 @@ async function share() {
     }
   }
   try {
-    await navigator.clipboard.writeText(`${text}\n${url}`);
+    await copyText(`${text}\n${url}`);
     els.shareMsg.textContent = t('copied');
   } catch {
     // 클립보드 권한이 없는 환경: 링크를 직접 복사할 수 있게 보여 줌
