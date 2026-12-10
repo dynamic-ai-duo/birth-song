@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>탄생곡 · 그날 발매된 노래 찾기</title>
+<meta name="description" content="생일이나 기념일 날짜를 넣으면, 그날 발매된 곡을 찾아 보여 줘요.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app">
+
+  <!-- 입력 화면 (F1) -->
+  <section id="view-input" class="view">
+    <header class="hero">
+      <div class="lp" aria-hidden="true"><span></span></div>
+      <h1>탄생곡</h1>
+      <p class="lead">생일, 기념일처럼 소중한 날<br>그날 세상에 나온 노래를 찾아 드려요.</p>
+    </header>
+
+    <form id="date-form" novalidate>
+      <fieldset>
+        <legend>날짜를 입력해 주세요</legend>
+        <div class="fields">
+          <label class="field">
+            <span>연</span>
+            <input id="in-year" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1995" aria-describedby="form-error">
+          </label>
+          <label class="field">
+            <span>월</span>
+            <input id="in-month" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="5" aria-describedby="form-error">
+          </label>
+          <label class="field">
+            <span>일</span>
+            <input id="in-day" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="15" aria-describedby="form-error">
+          </label>
+        </div>
+        <p id="form-error" class="error" role="alert" hidden></p>
+      </fieldset>
+      <button id="submit-btn" class="btn primary" type="submit">그날의 노래 찾기</button>
+    </form>
+
+    <details class="sample" id="sample-box">
+      <summary>날짜 예시로 해 보기</summary>
+      <p class="note" id="sample-note"></p>
+      <div id="sample-chips" class="chips"></div>
+    </details>
+  </section>
+
+  <!-- 결과 화면 (F2) / 결과 없음 화면 -->
+  <section id="view-result" class="view" hidden>
+    <header class="result-head">
+      <p class="eyebrow">이 날 발매된 노래</p>
+      <h2 id="result-date"></h2>
+      <p id="result-count" class="count"></p>
+    </header>
+
+    <div id="notice" class="notice" hidden></div>
+    <ol id="song-list" class="songs"></ol>
+    <button id="more-btn" class="btn ghost" type="button" hidden>더 보기</button>
+
+    <div class="actions">
+      <button id="retry-btn" class="btn primary" type="button">다른 날짜 찾기</button>
+    </div>
+  </section>
+
+  <!-- 불러오는 중 / 출처 연결 실패 -->
+  <section id="view-loading" class="view center" hidden>
+    <div class="lp spin" aria-hidden="true"><span></span></div>
+    <p>음반을 뒤적이는 중…</p>
+  </section>
+
+  <section id="view-error" class="view center" hidden>
+    <p class="big-msg">지금은 곡 정보를 불러오지 못했어요.</p>
+    <p class="note">잠시 후 다시 시도해 주세요.</p>
+    <div class="actions">
+      <button id="error-retry" class="btn primary" type="button">다시 시도</button>
+      <button id="error-back" class="btn ghost" type="button">처음으로</button>
+    </div>
+  </section>
+
+  <footer class="foot">데이터: <span id="source-label"></span></footer>
+</main>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
