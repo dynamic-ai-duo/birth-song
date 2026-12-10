@@ -1,131 +1,112 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="look-b"><!-- look-b: 픽셀 스타일 (12/10, style.css 맨 아래) -->
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>탄생곡 · 그날 발매된 노래 찾기</title>
-<meta name="description" content="생일이나 기념일 날짜를 넣으면, 그날 발매된 곡을 찾아 보여 줘요.">
-<link rel="stylesheet" href="style.css?v=12">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>탄생곡 찾기 — 내 생일에 나온 노래</title>
+  <meta name="description" content="날짜를 입력하면 그날 발매된 노래를 찾아 드려요.">
+  <!-- 글꼴: 한글 Pretendard, 영문·숫자 Archivo Black (둘 다 무료 웹폰트) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Playfair+Display:ital,wght@0,700;1,400;1,700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+  <link rel="stylesheet" href="style.css?v=56">
 </head>
-<body>
-<main class="app">
-
-  <!-- 입력 화면 (F1): 플레이어 모양 카드 안에서 연·월·일을 한 번에 입력하고 아래 버튼으로 찾는다 -->
-  <section id="view-input" class="view">
-    <form id="date-form" class="main-form" novalidate>
-      <div class="card">
-        <span class="badge">BIRTH SONG TEST</span>
-        <div class="lp big" aria-hidden="true"><span></span></div>
-        <h1>탄생곡</h1>
-        <p class="lead">내가 태어난 날,<br>세상엔 어떤 노래가 나왔을까?</p>
-
-        <fieldset>
-          <legend class="sr-only">날짜를 입력해 주세요</legend>
-          <div class="fields">
-            <label class="field">
-              <input id="in-year" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1995" aria-describedby="form-error">
-              <span>년</span>
-            </label>
-            <label class="field">
-              <input id="in-month" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="5" aria-describedby="form-error">
-              <span>월</span>
-            </label>
-            <label class="field">
-              <input id="in-day" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="15" aria-describedby="form-error">
-              <span>일</span>
-            </label>
-          </div>
-          <p id="form-error" class="error" role="alert" hidden></p>
-        </fieldset>
+<body data-view="input"><!-- 12/10: 화면 분리. input = 날짜 입력 화면, result = 결과 화면 (app.js setView) -->
+  <main class="wrap">
+    <header class="hero">
+      <!-- 언어 선택 (12/8) -->
+      <div id="langs" class="langs" role="group" aria-label="Language / 언어">
+        <button type="button" data-lang="ko" lang="ko">KO</button><button type="button" data-lang="en" lang="en">EN</button>
       </div>
-
-      <button id="submit-btn" class="pill" type="submit">그날의 노래 찾기</button>
-    </form>
-
-    <details class="sample">
-      <summary>날짜 예시로 해 보기</summary>
-      <p class="note" id="sample-note"></p>
-      <div id="sample-chips" class="chips"></div>
-    </details>
-  </section>
-
-  <!-- 결과 화면 (F2) / 결과 없음 화면 -->
-  <section id="view-result" class="view" hidden>
-    <!-- 곡이 없을 때만 보이는 머리말 -->
-    <header id="result-head" class="result-head">
-      <p class="eyebrow">이 날 발매된 노래</p>
-      <h2 id="result-date"></h2>
+      <p class="brand">(:BIRTH<br>● SONG</p>
+      <h1 data-i18n="h1">내가 태어난 날,<br>세상에 나온 노래</h1>
+      <p class="lead" data-i18n="lead">생일이나 기념일을 입력하면 그날 <strong>발매된</strong> 곡을 찾아 드려요.</p>
     </header>
 
-    <div id="notice" class="notice" hidden></div>
-
-    <!-- 결과 화면 전체 배경: 픽셀 장면. 미리 듣기 동안 캐릭터가 뛴다 -->
-    <canvas id="stage" class="bg-stage" width="160" height="120"></canvas>
-
-    <!-- 그날의 레코드: 그날 나온 곡(LP) + 날짜 문장. 미리 듣기 동안 LP가 돈다. 휴대폰 한 화면에 딱 맞게 -->
-    <section id="rec" class="rec" aria-labelledby="rec-title" hidden>
-      <p id="rec-notice" class="rec-notice" hidden></p>
-      <div class="disc-wrap">
-        <div id="disc" class="disc">
-          <div id="disc-label" class="disc-label"></div>
-          <span class="disc-hole"></span>
+    <!-- 입력 화면 (F1) -->
+    <form id="date-form" class="card" novalidate>
+      <fieldset>
+        <legend data-i18n="dateLegend">날짜 입력</legend>
+        <div class="date-row">
+          <label class="field">
+            <span data-i18n="year">연</span>
+            <input id="year" name="year" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1994" autocomplete="off">
+          </label>
+          <label class="field">
+            <span data-i18n="month">월</span>
+            <input id="month" name="month" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="7" autocomplete="off">
+          </label>
+          <label class="field">
+            <span data-i18n="day">일</span>
+            <input id="day" name="day" inputmode="numeric" pattern="[0-9]*" maxlength="2" placeholder="18" autocomplete="off">
+          </label>
+          <label class="calendar-btn" title="달력에서 선택" data-i18n-attr="title:calendar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            <span class="sr-only" data-i18n="calendar">달력에서 선택</span>
+            <input id="picker" type="date" tabindex="-1">
+          </label>
         </div>
+      </fieldset>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <button id="submit" type="submit" class="primary" data-i18n="submit">탄생곡 찾기</button>
+    </form>
+
+    <!-- 로딩 (12/10): 입력 화면 아래에 보이다가, 다 찾으면 결과 화면으로 넘어감 -->
+    <div id="loading" class="loading" hidden>
+      <p id="loading-sr" class="sr-only" role="status"></p>
+      <div class="loading-stage" aria-hidden="true">
+        <span class="loading-beam"></span>
+        <canvas width="96" height="60"></canvas>
       </div>
-      <div class="rec-info">
-        <p id="rec-when" class="rec-when"></p>
-        <p id="rec-what" class="rec-what"></p>
-        <h2 id="rec-title" class="rec-title"></h2>
-        <p id="rec-artist" class="rec-artist"></p>
-        <button id="hero-play" class="pill" type="button">▶ 30초 미리 듣기</button>
-        <p id="hero-note" class="hero-note" role="status"></p>
-        <div class="now-bar"><i id="now-bar"></i></div>
+      <p class="loading-msg" aria-hidden="true"><span class="loading-msg-text"></span><span class="loading-dots"><i>.</i><i>.</i><i>.</i></span></p>
+      <div class="loading-bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <p class="loading-tip" aria-hidden="true"></p>
+    </div>
+
+    <!-- 결과 화면 (F2, F3) -->
+    <section id="result" class="result" aria-live="polite" hidden>
+      <!-- 로딩·결과 없음·오류 안내 (정상 결과일 때는 숨김) -->
+      <div id="status" class="status"></div>
+
+      <!-- ① 대표곡 포스터: LP 위에서 돌아가는 앨범 커버 + 30초 미리 듣기 -->
+      <article id="hero" class="poster" hidden></article>
+      <audio id="audio" preload="none"></audio>
+
+      <!-- ② 공유 -->
+      <div id="actions" class="actions" hidden>
+        <button id="share" type="button" class="primary" data-i18n="share">결과 공유하기</button>
+        <button id="again" type="button" class="ghost" data-i18n="again">다른 날짜 찾기</button>
       </div>
-      <div class="rec-actions">
-        <button id="others-btn" class="soft-btn" type="button" aria-haspopup="dialog" hidden></button>
-        <button id="retry-btn2" class="soft-btn" type="button">다른 날짜</button>
-      </div>
+      <p id="share-msg" class="toast" role="status" hidden></p>
+
+      <!-- ③ 다른 곡 더 찾아보기: 국가 탭 + 목록 (누르면 위 LP로) -->
+      <section id="explore" class="explore" aria-labelledby="explore-title" hidden>
+        <h3 id="explore-title" class="explore-title" data-i18n="exploreTitle">다른 곡 더 찾아보기</h3>
+        <fieldset class="regions">
+          <legend class="sr-only" data-i18n="regionLegend">국가별 보기</legend>
+          <div class="tabs">
+            <label class="tab"><input type="radio" name="region" value="all" aria-label="전체" data-i18n-attr="aria-label:region.all" checked><span>all<sup class="count"></sup></span></label>
+            <label class="tab"><input type="radio" name="region" value="us" aria-label="미국" data-i18n-attr="aria-label:region.us"><span>us<sup class="count"></sup></span></label>
+            <label class="tab"><input type="radio" name="region" value="kr" aria-label="한국" data-i18n-attr="aria-label:region.kr"><span>kr<sup class="count"></sup></span></label>
+            <label class="tab"><input type="radio" name="region" value="jp" aria-label="일본" data-i18n-attr="aria-label:region.jp"><span>jp<sup class="count"></sup></span></label>
+            <label class="tab"><input type="radio" name="region" value="eu" aria-label="유럽" data-i18n-attr="aria-label:region.eu"><span>eu<sup class="count"></sup></span></label>
+          </div>
+        </fieldset>
+        <p id="list-status" class="list-status"></p>
+        <ol id="songs" class="songs"></ol>
+        <button id="more" type="button" class="ghost more" aria-expanded="false" aria-controls="songs" hidden>더보기</button>
+      </section>
     </section>
-    <audio id="audio" preload="none"></audio>
 
-    <!-- 곡이 없을 때 -->
-    <div id="empty-actions" class="actions">
-      <button id="retry-btn" class="btn primary" type="button">다른 날짜 찾기</button>
-    </div>
-  </section>
-
-  <!-- 같은 날 나온 다른 노래: 아래에서 올라오는 목록 -->
-  <div id="sheet" class="sheet" hidden>
-    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="list-head">
-      <div class="sheet-top">
-        <h3 id="list-head" class="list-head"></h3>
-        <button id="sheet-close" class="sheet-close" type="button" aria-label="닫기">✕</button>
-      </div>
-      <ol id="song-list" class="songs"></ol>
-      <button id="more-btn" class="btn ghost" type="button" hidden>더 보기</button>
-      <p class="sheet-src">데이터: Wikidata · 앨범 커버 Cover Art Archive · 미리 듣기 iTunes</p>
-    </div>
-  </div>
-
-  <!-- 불러오는 중 / 출처 연결 실패 -->
-  <section id="view-loading" class="view center" hidden>
-    <div class="lp spin" aria-hidden="true"><span></span></div>
-    <p>음반을 뒤적이는 중…</p>
-  </section>
-
-  <section id="view-error" class="view center" hidden>
-    <p class="big-msg">지금은 곡 정보를 불러오지 못했어요.</p>
-    <p class="note">잠시 후 다시 시도해 주세요.</p>
-    <div class="actions">
-      <button id="error-retry" class="btn primary" type="button">다시 시도</button>
-      <button id="error-back" class="btn ghost" type="button">처음으로</button>
-    </div>
-  </section>
-
-  <footer class="foot">데이터: <span id="source-label"></span></footer>
-</main>
-
-<script src="data.js?v=12"></script>
-<script src="pixel-stage.js?v=12"></script>
-<script src="app.js?v=12"></script>
+    <footer class="foot">
+      <p class="foot-logo"><span class="mini-lp" aria-hidden="true"></span>Find the song<br>born with you</p>
+      <p class="foot-note" data-i18n="footer"></p>
+    </footer>
+  </main>
+  <script src="party.js?v=56"></script>
+  <script src="loading.js?v=56"></script>
+  <script src="app.js?v=56"></script>
 </body>
 </html>
