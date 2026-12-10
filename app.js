@@ -16,10 +16,16 @@
     formError: $("form-error"),
     submit: $("submit-btn"),
     chips: $("sample-chips"),
-    resultDate: $("result-date"), resultCount: $("result-count"),
+    resultDate: $("result-date"),
     notice: $("notice"), list: $("song-list"), more: $("more-btn"),
     retry: $("retry-btn"), errorRetry: $("error-retry"), errorBack: $("error-back"),
     source: $("source-label"),
+    resultHead: $("result-head"), listHead: $("list-head"), recNotice: $("rec-notice"),
+    othersBtn: $("others-btn"), retry2: $("retry-btn2"), emptyActions: $("empty-actions"),
+    sheet: $("sheet"), sheetClose: $("sheet-close"),
+    rec: $("rec"), audio: $("audio"), disc: $("disc"), discLabel: $("disc-label"),
+    recWhen: $("rec-when"), recWhat: $("rec-what"), recTitle: $("rec-title"), recArtist: $("rec-artist"),
+    heroPlay: $("hero-play"), heroNote: $("hero-note"), nowBar: $("now-bar"),
   };
 
   let lastIso = null;     // 마지막으로 조회한 날짜 (다시 시도용)
@@ -118,6 +124,13 @@
     return box;
   }
 
+  const WEEKDAYS = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
+  const weekday = (iso) => { const [y, m, d] = iso.split("-").map(Number); return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]; };
+  const isAlbum = (song) => song.kind === "앨범" || song.kind === "EP";
+
+  // ---------- 목록의 곡 카드 ----------
+  const PV_LABEL = "▶ LP에 올려 듣기";
+
   function songEl(song) {
     const li = document.createElement("li");
     li.className = "song";
@@ -143,11 +156,29 @@
     yt.href = youtubeUrl(song);
     yt.target = "_blank";
     yt.rel = "noopener noreferrer";
-    yt.textContent = "▶ 유튜브에서 듣기";
-    yt.setAttribute("aria-label", `${song.artist}의 ${song.title}을 유튜브에서 검색해 듣기 (새 탭)`);
+    yt.textContent = "유튜브";
+    yt.setAttribute("aria-label", `${song.artist} 「${song.title}」 유튜브에서 검색해 듣기 (새 탭)`);
 
-    info.append(title, artist, meta, yt);
+    const pv = document.createElement("button");
+    pv.type = "button";
+    pv.className = "pv";
+    pv.textContent = PV_LABEL;
+    pv.setAttribute("aria-label", `「${song.title}」 위 LP에 올려 30초 미리 듣기`);
+    pv.addEventListener("click", () => {
+      userPicked = true;
+      closeSheet();
+      setHero(song);
+      playHero();
+    });
+
+    const links = document.createElement("div");
+    links.className = "links";
+    links.append(pv, yt);
+
+    info.append(title, artist, meta, links);
     li.appendChild(info);
+    song._li = li; song._pv = pv;
+    if (song === heroSong) li.classList.add("on");
     return li;
   }
 
@@ -161,16 +192,185 @@
   }
 
   function renderResult({ iso, songs, notice, headingIso }) {
+    stopAudio();
+    heroSong = null; userPicked = false;
     current = songs;
     shown = 0;
     els.list.replaceChildren();
+    closeSheet();
+    const has = songs.length > 0;
+    document.body.classList.toggle("one-page", has); // 곡이 있으면 휴대폰 한 화면에 딱 맞게
+    els.rec.hidden = !has;
+    els.resultHead.hidden = has;
+    els.emptyActions.hidden = has;
     els.resultDate.textContent = formatKorean(headingIso || iso);
-    els.resultCount.textContent = songs.length ? `총 ${songs.length}곡` : "";
-    if (notice) { els.notice.textContent = notice; els.notice.hidden = false; }
-    else { els.notice.hidden = true; els.notice.textContent = ""; }
+    els.listHead.textContent = `같은 날 나온 노래 ${songs.length}곡`;
+    els.othersBtn.hidden = songs.length < 2;
+    els.othersBtn.textContent = `같은 날 나온 다른 노래 ${songs.length - 1}곡 ▴`;
+    // 안내 문구: 곡이 있으면 LP 위에 작게, 없으면 원래 자리에
+    const box = has ? els.recNotice : els.notice;
+    const other = has ? els.notice : els.recNotice;
+    other.hidden = true; other.textContent = "";
+    box.textContent = notice || ""; box.hidden = !notice;
+    if (has) {
+      PixelStage.setTheme(PixelStage.themeFor(songs[0].date));
+      setHero(songs[0]);
+    }
     renderMore();
     show("result");
+    PixelStage.fit(); // 배경이 보이게 된 뒤 화면 크기에 맞춘다
+    if (has) pickFeatured(songs);
   }
+
+  // ---------- 그날의 레코드 (대표곡) ----------
+  let heroSong = null;     // 지금 LP에 올라간 곡
+  let heroLoaded = false;  // 그 곡의 음원을 오디오에 넣었는지
+  let userPicked = false;  // 사용자가 직접 곡을 고른 뒤에는 대표곡을 자동으로 바꾸지 않는다
+
+  function setHero(song) {
+    if (heroSong === song) return;
+    stopAudio();
+    if (heroSong && heroSong._li) heroSong._li.classList.remove("on");
+    heroSong = song;
+    if (song._li) song._li.classList.add("on");
+
+    els.recWhen.textContent = `${formatKorean(song.date)} ${weekday(song.date)}`;
+    els.recWhat.textContent = `이날 세상에 나온 ${isAlbum(song) ? "앨범" : "노래"}`;
+    els.recTitle.textContent = song.title;
+    els.recArtist.textContent = `${song.artist} · ${song.kind}`;
+
+    // LP 가운데 라벨 = 앨범 커버
+    const label = coverEl(song);
+    label.classList.add("label-cover");
+    els.discLabel.replaceChildren(label);
+
+    els.heroPlay.disabled = false;
+    els.heroNote.textContent = "";
+    syncPlayer();
+  }
+
+  async function playHero() {
+    const song = heroSong;
+    if (!song) return;
+    if (heroLoaded) { if (els.audio.paused) els.audio.play(); else els.audio.pause(); return; }
+    els.heroPlay.disabled = true;
+    els.heroNote.textContent = "미리 듣기를 찾는 중…";
+    let found;
+    try { found = await findPreview(song); } catch (e) { found = undefined; }
+    if (heroSong !== song) return; // 찾는 사이에 다른 곡으로 바뀜
+    if (!found) {
+      els.heroPlay.disabled = found === null;
+      els.heroNote.textContent = found === null
+        ? "이 곡은 미리 듣기가 없어요. 목록의 유튜브 링크로 들어 보세요."
+        : "미리 듣기를 불러오지 못했어요. 다시 눌러 주세요.";
+      if (found === null) markNoPreview(song);
+      return;
+    }
+    els.heroPlay.disabled = false;
+    els.heroNote.textContent = "";
+    heroLoaded = true;
+    els.audio.src = found.url;
+    els.audio.play().catch(() => { els.heroNote.textContent = "재생하지 못했어요. 다시 눌러 주세요."; heroLoaded = false; });
+  }
+
+  function markNoPreview(song) {
+    if (song._pv) { song._pv.textContent = "미리 듣기 없음"; song._pv.disabled = true; }
+  }
+
+  // 미리 듣기가 되는 곡을 대표로: 앞에서부터 3곡까지 찾아보고, 처음 찾은 곡을 LP에 올린다.
+  async function pickFeatured(songs) {
+    for (const song of songs.slice(0, 3)) {
+      let found = null;
+      try { found = await findPreview(song); } catch (e) { return; }
+      if (current !== songs || userPicked) return;
+      if (found) { setHero(song); return; }
+      markNoPreview(song);
+    }
+  }
+
+  // ---------- 미리 듣기 (iTunes Search API, 30초) ----------
+  // "아티스트 곡명"(영어 이름 우선)으로 검색해 아티스트·곡명이 맞는 곡의 previewUrl을 쓴다.
+  const ITUNES = "https://itunes.apple.com/search";
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const looseMatch = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x.includes(y) || y.includes(x)); };
+  const previewCache = new Map();
+
+  async function itunesSongs(term) {
+    const q = new URLSearchParams({ term, entity: "song", limit: "10" });
+    const res = await fetch(`${ITUNES}?${q}`, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error("iTunes HTTP " + res.status);
+    return (await res.json()).results || [];
+  }
+
+  function findPreview(song) {
+    const key = `${song.date}|${song.title}|${song.artist}`;
+    if (!previewCache.has(key)) {
+      const job = (async () => {
+        const titles = [...new Set([song.titleEn, song.title].filter(Boolean))].slice(0, 2);
+        const names = [...(song.artistsEn || []), ...song.artist.split(", ")].filter((a) => a && a !== "아티스트 정보 없음");
+        const artists = [...new Set(names)].slice(0, 2);
+        for (const artist of artists) {
+          for (const title of titles) {
+            const hit = (await itunesSongs(`${artist} ${title}`)).find((r) => r.previewUrl
+              && looseMatch(r.artistName, artist)
+              && (looseMatch(r.trackName, title) || looseMatch(r.collectionName, title)));
+            if (hit) return { url: hit.previewUrl };
+          }
+        }
+        return null;
+      })();
+      job.catch(() => previewCache.delete(key)); // 네트워크 실패는 저장하지 않아 다음에 다시 찾는다
+      previewCache.set(key, job);
+    }
+    return previewCache.get(key);
+  }
+
+  // 오디오의 실제 상태에 화면(버튼·LP·캐릭터)을 맞춘다.
+  function syncPlayer() {
+    const on = heroLoaded && !els.audio.paused;
+    PixelStage.setPlaying(on);
+    els.disc.classList.toggle("on", on);
+    if (!els.heroPlay.disabled || on) els.heroPlay.textContent = on ? "❚❚ 일시 정지" : "▶ 30초 미리 듣기";
+    if (heroSong && heroSong._pv && !heroSong._pv.disabled) heroSong._pv.textContent = on ? "♪ 듣는 중" : PV_LABEL;
+  }
+
+  function stopAudio() {
+    heroLoaded = false;
+    els.audio.pause();
+    els.audio.removeAttribute("src");
+    els.audio.load();
+    els.nowBar.style.width = "0%";
+    if (heroSong && heroSong._pv && !heroSong._pv.disabled) heroSong._pv.textContent = PV_LABEL;
+    syncPlayer();
+  }
+
+  // ---------- 같은 날 나온 다른 노래 (아래에서 올라오는 목록) ----------
+  function openSheet() {
+    els.sheet.hidden = false;
+    document.body.classList.add("sheet-open");
+    els.sheetClose.focus();
+  }
+  function closeSheet() {
+    if (els.sheet.hidden) return;
+    els.sheet.hidden = true;
+    document.body.classList.remove("sheet-open");
+    if (!els.othersBtn.hidden) els.othersBtn.focus();
+  }
+  els.othersBtn.addEventListener("click", openSheet);
+  els.sheetClose.addEventListener("click", closeSheet);
+  els.sheet.addEventListener("click", (e) => { if (e.target === els.sheet) closeSheet(); }); // 바깥 누르면 닫기
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+  els.heroPlay.addEventListener("click", playHero);
+  els.audio.addEventListener("play", syncPlayer);
+  els.audio.addEventListener("pause", syncPlayer);
+  els.audio.addEventListener("ended", () => { els.audio.currentTime = 0; syncPlayer(); });
+  els.audio.addEventListener("timeupdate", () => {
+    const total = els.audio.duration > 0 ? els.audio.duration : 30;
+    els.nowBar.style.width = Math.min(100, (els.audio.currentTime / total) * 100) + "%";
+  });
+  PixelStage.mount($("stage"));
+  PixelStage.setCharX(0.84); // 캐릭터는 오른쪽 아래, 가운데는 LP 자리
 
   // ---------- 조회 흐름 ----------
   async function search(iso) {
@@ -218,11 +418,15 @@
   els.more.addEventListener("click", renderMore);
 
   function backToInput() {
+    stopAudio();
+    closeSheet();
+    document.body.classList.remove("one-page");
     history.replaceState(null, "", location.pathname + location.search);
     show("input");
     els.year.focus();
   }
   els.retry.addEventListener("click", backToInput);
+  els.retry2.addEventListener("click", backToInput);
   els.errorBack.addEventListener("click", backToInput);
   els.errorRetry.addEventListener("click", () => { if (lastIso) search(lastIso); else backToInput(); });
 

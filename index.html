@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>탄생곡 · 그날 발매된 노래 찾기</title>
 <meta name="description" content="생일이나 기념일 날짜를 넣으면, 그날 발매된 곡을 찾아 보여 줘요.">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <main class="app">
@@ -51,20 +51,60 @@
 
   <!-- 결과 화면 (F2) / 결과 없음 화면 -->
   <section id="view-result" class="view" hidden>
-    <header class="result-head">
+    <!-- 곡이 없을 때만 보이는 머리말 -->
+    <header id="result-head" class="result-head">
       <p class="eyebrow">이 날 발매된 노래</p>
       <h2 id="result-date"></h2>
-      <p id="result-count" class="count"></p>
     </header>
 
     <div id="notice" class="notice" hidden></div>
-    <ol id="song-list" class="songs"></ol>
-    <button id="more-btn" class="btn ghost" type="button" hidden>더 보기</button>
 
-    <div class="actions">
+    <!-- 결과 화면 전체 배경: 픽셀 장면. 미리 듣기 동안 캐릭터가 뛴다 -->
+    <canvas id="stage" class="bg-stage" width="160" height="120"></canvas>
+
+    <!-- 그날의 레코드: 그날 나온 곡(LP) + 날짜 문장. 미리 듣기 동안 LP가 돈다. 휴대폰 한 화면에 딱 맞게 -->
+    <section id="rec" class="rec" aria-labelledby="rec-title" hidden>
+      <p id="rec-notice" class="rec-notice" hidden></p>
+      <div class="disc-wrap">
+        <div id="disc" class="disc">
+          <div id="disc-label" class="disc-label"></div>
+          <span class="disc-hole"></span>
+        </div>
+      </div>
+      <div class="rec-info">
+        <p id="rec-when" class="rec-when"></p>
+        <p id="rec-what" class="rec-what"></p>
+        <h2 id="rec-title" class="rec-title"></h2>
+        <p id="rec-artist" class="rec-artist"></p>
+        <button id="hero-play" class="pill" type="button">▶ 30초 미리 듣기</button>
+        <p id="hero-note" class="hero-note" role="status"></p>
+        <div class="now-bar"><i id="now-bar"></i></div>
+      </div>
+      <div class="rec-actions">
+        <button id="others-btn" class="soft-btn" type="button" aria-haspopup="dialog" hidden></button>
+        <button id="retry-btn2" class="soft-btn" type="button">다른 날짜</button>
+      </div>
+    </section>
+    <audio id="audio" preload="none"></audio>
+
+    <!-- 곡이 없을 때 -->
+    <div id="empty-actions" class="actions">
       <button id="retry-btn" class="btn primary" type="button">다른 날짜 찾기</button>
     </div>
   </section>
+
+  <!-- 같은 날 나온 다른 노래: 아래에서 올라오는 목록 -->
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="list-head">
+      <div class="sheet-top">
+        <h3 id="list-head" class="list-head"></h3>
+        <button id="sheet-close" class="sheet-close" type="button" aria-label="닫기">✕</button>
+      </div>
+      <ol id="song-list" class="songs"></ol>
+      <button id="more-btn" class="btn ghost" type="button" hidden>더 보기</button>
+      <p class="sheet-src">데이터: Wikidata · 앨범 커버 Cover Art Archive · 미리 듣기 iTunes</p>
+    </div>
+  </div>
 
   <!-- 불러오는 중 / 출처 연결 실패 -->
   <section id="view-loading" class="view center" hidden>
@@ -84,7 +124,8 @@
   <footer class="foot">데이터: <span id="source-label"></span></footer>
 </main>
 
-<script src="data.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="data.js?v=12"></script>
+<script src="pixel-stage.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

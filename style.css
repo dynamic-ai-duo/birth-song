@@ -180,4 +180,124 @@ fieldset { border: 0; margin-top: 22px; }
 
 .actions { display: flex; flex-direction: column; gap: 0; margin-top: auto; padding-top: 4px; }
 .big-msg { font-size: 18px; font-weight: 800; margin-bottom: 4px; }
-.foot { margin-top: 22px; text-align: center; font-size: 12px; color: var(--brown-soft); }
+.foot { position: relative; z-index: 1; margin-top: 22px; text-align: center; font-size: 12px; color: var(--brown-soft); }
+
+/* --- 그날의 레코드 (결과 화면 대표곡) --- */
+/* 결과 화면 전체에 깔리는 픽셀 장면 (스크롤해도 제자리) */
+.bg-stage {
+  position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh; height: 100dvh;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+}
+#view-result > :not(.bg-stage) { position: relative; z-index: 1; }
+
+/* 첫 화면 = 장면 + LP + 문장 + 버튼. 목록은 스크롤하면 나온다 */
+.rec {
+  display: flex; flex-direction: column; align-items: center;
+  padding-top: 4vh; padding-top: 4dvh;
+}
+/* 곡이 있는 결과 화면은 휴대폰 한 화면에 딱 맞게: 아래쪽 바닥·캐릭터 자리를 비워 두고 스크롤 없이 */
+body.one-page .foot { display: none; }
+body.one-page .app { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.rec-notice {
+  width: 100%; margin-bottom: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.5;
+  background: rgba(255, 243, 214, .95); border: 1.5px solid #ecd08c; border-radius: 12px;
+}
+.rec-actions { display: flex; gap: 8px; width: 100%; margin-top: 10px; }
+.soft-btn {
+  flex: 1; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer;
+  padding: 12px 10px; border-radius: 99px; color: var(--brown);
+  background: rgba(251, 246, 234, .92); border: 1.5px solid var(--line);
+  box-shadow: 0 4px 10px rgba(58, 42, 32, .12);
+}
+#others-btn { flex: 2; color: var(--rust); border-color: rgba(181, 72, 47, .45); }
+.soft-btn:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+
+/* 아래에서 올라오는 다른 노래 목록 */
+body.sheet-open { overflow: hidden; }
+.sheet {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(29, 23, 19, .45);
+}
+.sheet-panel {
+  width: 100%; max-width: 480px; max-height: 78vh; max-height: 78dvh; overflow-y: auto;
+  background: var(--cream); border-radius: 22px 22px 0 0;
+  padding: 0 16px max(20px, env(safe-area-inset-bottom));
+  animation: sheet-up .25s ease-out;
+}
+@keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet-panel { animation: none; } }
+.sheet-top {
+  position: sticky; top: 0; z-index: 1; background: var(--cream);
+  display: flex; align-items: center; justify-content: space-between; padding: 16px 0 12px;
+}
+.sheet-close {
+  width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--line); cursor: pointer;
+  background: var(--paper); color: var(--brown); font-size: 15px; font-weight: 800;
+}
+.sheet-close:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+.sheet-src { margin-top: 14px; text-align: center; font-size: 12px; color: var(--brown-soft); }
+
+/* LP: 가운데 라벨이 앨범 커버. 미리 듣기 동안만 돈다 */
+.disc-wrap { display: flex; justify-content: center; }
+.disc {
+  position: relative; width: clamp(120px, 24vh, 180px); width: clamp(120px, 24dvh, 180px); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center;
+  background: repeating-radial-gradient(circle at center, #2a211b 0 2px, var(--vinyl) 2px 4px);
+  box-shadow: 0 12px 24px rgba(29, 23, 19, .35);
+  animation: spin 2.6s linear infinite; animation-play-state: paused;
+}
+.disc.on { animation-play-state: running; }
+.disc::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 20deg, transparent 0 30deg, rgba(255, 255, 255, .12) 45deg, transparent 60deg 200deg, rgba(255, 255, 255, .09) 220deg, transparent 240deg);
+}
+.disc-label { width: 44%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 3px solid var(--mustard); }
+.disc-label .label-cover { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.disc-label .label-cover b { display: none; }
+.disc-hole { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--cream); }
+@media (prefers-reduced-motion: reduce) { .disc { animation: none; } }
+
+.rec-info {
+  width: 100%; margin-top: 14px; text-align: center; padding: 16px 18px 18px;
+  background: rgba(251, 246, 234, .9); border: 1.5px solid var(--line); border-radius: 22px;
+  box-shadow: 0 10px 24px rgba(58, 42, 32, .14);
+}
+.rec-when { font-size: 18px; font-weight: 800; color: var(--rust); }
+.rec-what { font-size: 13px; font-weight: 700; color: var(--brown-soft); margin-top: 2px; }
+.rec-title {
+  font-family: "Nanum Myeongjo", "AppleMyungjo", "Noto Serif KR", Georgia, serif;
+  font-size: clamp(22px, 3.6dvh, 28px); line-height: 1.25; margin: 6px 0 4px; overflow-wrap: anywhere;
+}
+.rec-artist { font-size: 15px; color: var(--brown-soft); margin-bottom: 12px; }
+.rec-info .pill:disabled { opacity: .5; cursor: default; }
+.hero-note { min-height: 1.4em; margin-top: 8px; font-size: 13px; color: var(--brown-soft); }
+
+.list-head { font-size: 17px; font-weight: 800; }
+.song.on { border-color: var(--rust); box-shadow: 0 0 0 2px rgba(181, 72, 47, .22); }
+.now-bar { height: 5px; background: var(--line); border-radius: 99px; margin-top: 10px; overflow: hidden; }
+.now-bar i { display: block; height: 100%; width: 0; background: var(--rust); }
+
+.links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.links .yt { margin-top: 0; }
+.pv {
+  font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  color: var(--cream); background: var(--brown); border: 1.5px solid var(--brown); border-radius: 99px; padding: 4px 12px;
+}
+.pv[aria-pressed="true"] { background: var(--rust); border-color: var(--rust); }
+.pv:disabled { background: transparent; color: var(--brown-soft); border-color: var(--line); cursor: default; }
+.pv:focus-visible { outline: 3px solid var(--mustard); outline-offset: 2px; }
+
+/* 키가 작은 휴대폰(높이 720px 이하): 아래 캐릭터 자리를 남기도록 조금씩 줄인다 */
+.hero-note:empty { display: none; }
+@media (max-height: 720px) {
+  .rec { padding-top: 2vh; }
+  .disc { width: 132px; }
+  .rec-info { margin-top: 10px; padding: 12px 14px 14px; }
+  .rec-when { font-size: 16px; }
+  .rec-title { font-size: 21px; margin: 4px 0 2px; }
+  .rec-artist { font-size: 14px; margin-bottom: 10px; }
+  .rec-info .pill { padding: 13px; font-size: 16px; }
+  .rec-actions { margin-top: 8px; }
+  .soft-btn { padding: 10px 8px; font-size: 13px; }
+}

@@ -126,15 +126,16 @@
     // 범위 필터(FILTER)는 Wikidata에서 시간 초과가 나서, 날짜를 하나씩 나열(VALUES)해 정확히 일치시키는 방식으로 조회한다.
     const values = datesBetween(fromIso, toIso).map((d) => `"${d}T00:00:00Z"^^xsd:dateTime`).join(" ");
     return `
-SELECT ?item ?itemLabel ?artistLabel ?type ?t ?image ?mbid WHERE {
+SELECT ?item ?itemLabel ?artistLabel ?titleEn ?artistEn ?type ?t ?image ?mbid WHERE {
   VALUES ?t { ${values} }
   ?v wikibase:timeValue ?t ; wikibase:timePrecision 11 .
   ?item p:P577/psv:P577 ?v .
   VALUES ?type { wd:Q482994 wd:Q134556 wd:Q7366 wd:Q169930 }
   ?item wdt:P31 ?type .
-  OPTIONAL { ?item wdt:P175 ?artist . }
+  OPTIONAL { ?item wdt:P175 ?artist . OPTIONAL { ?artist rdfs:label ?artistEn . FILTER(LANG(?artistEn) IN ("en", "mul", "en-gb", "en-us")) } }
   OPTIONAL { ?item wdt:P18 ?image . }
   OPTIONAL { ?item wdt:P436 ?mbid . }
+  OPTIONAL { ?item rdfs:label ?titleEn . FILTER(LANG(?titleEn) IN ("en", "mul", "en-gb", "en-us")) }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "ko,en". }
 } LIMIT 400`;
   }
@@ -175,8 +176,11 @@ SELECT ?item ?itemLabel ?artistLabel ?type ?t ?image ?mbid WHERE {
       const title = r.itemLabel && r.itemLabel.value;
       if (!title || isQid(title)) continue; // 이름이 없는 항목은 제외
       const rec = byItem.get(id) || {
-        title, artists: new Set(), typeId: lastSegment(r.type.value), date: r.t.value.slice(0, 10), image: null, mbid: null,
+        title, artists: new Set(), artistsEn: new Set(), titleEn: null, typeId: lastSegment(r.type.value), date: r.t.value.slice(0, 10), image: null, mbid: null,
       };
+      // 미리 듣기(iTunes)는 영어 이름으로 찾아야 잘 나와서 영어 이름도 같이 받아 둔다.
+      if (r.titleEn && !rec.titleEn) rec.titleEn = r.titleEn.value;
+      if (r.artistEn) rec.artistsEn.add(r.artistEn.value);
       const a = r.artistLabel && r.artistLabel.value;
       if (a && !isQid(a)) rec.artists.add(a);
       if (r.image && !rec.image) rec.image = r.image.value;
@@ -192,7 +196,7 @@ SELECT ?item ?itemLabel ?artistLabel ?type ?t ?image ?mbid WHERE {
       const kind = TYPES[rec.typeId] || { label: "음반", rank: 3 };
       const cur = merged.get(key);
       if (!cur) {
-        merged.set(key, { title: rec.title, artist, kind: kind.label, rank: kind.rank, date: rec.date, image: rec.image, mbid: rec.mbid });
+        merged.set(key, { title: rec.title, artist, titleEn: rec.titleEn, artistsEn: [...rec.artistsEn], kind: kind.label, rank: kind.rank, date: rec.date, image: rec.image, mbid: rec.mbid });
       } else {
         if (kind.rank < cur.rank) { cur.kind = kind.label; cur.rank = kind.rank; }
         cur.image = cur.image || rec.image;
@@ -205,6 +209,8 @@ SELECT ?item ?itemLabel ?artistLabel ?type ?t ?image ?mbid WHERE {
       .map((s) => ({
         title: s.title,
         artist: s.artist || "아티스트 정보 없음",
+        titleEn: s.titleEn || null,
+        artistsEn: s.artistsEn,
         kind: s.kind,
         date: s.date,
         cover: coverUrl(s),
