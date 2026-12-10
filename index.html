@@ -5,42 +5,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>탄생곡 · 그날 발매된 노래 찾기</title>
 <meta name="description" content="생일이나 기념일 날짜를 넣으면, 그날 발매된 곡을 찾아 보여 줘요.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main class="app">
 
-  <!-- 입력 화면 (F1) -->
+  <!-- 입력 화면 (F1): 플레이어 모양 카드 안에서 연·월·일을 한 번에 입력하고 아래 버튼으로 찾는다 -->
   <section id="view-input" class="view">
-    <header class="hero">
-      <div class="lp" aria-hidden="true"><span></span></div>
-      <h1>탄생곡</h1>
-      <p class="lead">생일, 기념일처럼 소중한 날<br>그날 세상에 나온 노래를 찾아 드려요.</p>
-    </header>
+    <form id="date-form" class="main-form" novalidate>
+      <div class="card">
+        <span class="badge">BIRTH SONG TEST</span>
+        <div class="lp big" aria-hidden="true"><span></span></div>
+        <h1>탄생곡</h1>
+        <p class="lead">내가 태어난 날,<br>세상엔 어떤 노래가 나왔을까?</p>
 
-    <form id="date-form" novalidate>
-      <fieldset>
-        <legend>날짜를 입력해 주세요</legend>
-        <div class="fields">
-          <label class="field">
-            <span>연</span>
-            <input id="in-year" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1995" aria-describedby="form-error">
-          </label>
-          <label class="field">
-            <span>월</span>
-            <input id="in-month" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="5" aria-describedby="form-error">
-          </label>
-          <label class="field">
-            <span>일</span>
-            <input id="in-day" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="15" aria-describedby="form-error">
-          </label>
-        </div>
-        <p id="form-error" class="error" role="alert" hidden></p>
-      </fieldset>
-      <button id="submit-btn" class="btn primary" type="submit">그날의 노래 찾기</button>
+        <fieldset>
+          <legend class="sr-only">날짜를 입력해 주세요</legend>
+          <div class="fields">
+            <label class="field">
+              <input id="in-year" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1995" aria-describedby="form-error">
+              <span>년</span>
+            </label>
+            <label class="field">
+              <input id="in-month" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="5" aria-describedby="form-error">
+              <span>월</span>
+            </label>
+            <label class="field">
+              <input id="in-day" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="15" aria-describedby="form-error">
+              <span>일</span>
+            </label>
+          </div>
+          <p id="form-error" class="error" role="alert" hidden></p>
+        </fieldset>
+      </div>
+
+      <button id="submit-btn" class="pill" type="submit">그날의 노래 찾기</button>
     </form>
 
-    <details class="sample" id="sample-box">
+    <details class="sample">
       <summary>날짜 예시로 해 보기</summary>
       <p class="note" id="sample-note"></p>
       <div id="sample-chips" class="chips"></div>
@@ -82,7 +84,7 @@
   <footer class="foot">데이터: <span id="source-label"></span></footer>
 </main>
 
-<script src="data.js"></script>
-<script src="app.js"></script>
+<script src="data.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
