@@ -14,3 +14,4 @@
 ## 폴더
 
 - `docs/`: 사이트 코드 (`index.html`, `app.js`, `style.css`, `party.js`, `loading.js`). GitHub Pages가 이 폴더를 그대로 사이트로 보여 준다.
+- `issues/`: 발견한 문제와 논의 중인 수정 방향 정리
