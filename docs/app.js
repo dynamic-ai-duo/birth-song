@@ -1105,14 +1105,7 @@ async function share() {
   const url = shareUrl(lastResult.requested, 'all', top === lastResult.top ? null : top.id);
   const text = t('shareText', formatDate(lastResult.requested), artistNames(top, 2), songTitle(top));
   els.shareMsg.hidden = true;
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: t('shareTitle'), text, url });
-      return;
-    } catch (e) {
-      if (e.name === 'AbortError') return; // 사용자가 취소
-    }
-  }
+  // 12/14: 휴대폰 공유창(navigator.share)은 쓰지 않고 모든 기기에서 바로 복사 (기기마다 동작이 같게)
   // 12/10: 클립보드 권한이 막힌 브라우저에서 링크 상자가 뜨던 문제 → 권한 없이 되는 복사를 먼저 시도해 바로 복사되게
   if (copyText(`${text}\n${url}`)) {
     els.shareMsg.textContent = t('copied');
