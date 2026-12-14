@@ -3,7 +3,8 @@
  * - 12/10: 재생 바 아래 대화창 → LP 왼쪽 고양이의 말풍선으로 바꿔 포스터 비율(9:16) 확보
  * - LP 뒤 배경에 픽셀 장면을 코드로 그림 (외부 그림 없음 → 저작권 걱정 없음)
  * - 마스코트: 파티 모자 쓴 고양이 (시안용 임시 캐릭터)
- * - 30초 흐름: 촛불 하나씩 켜기(0~10초) → 리듬 타기 + 음표(10~25초) → 촛불 끄기(25~27.5초) → 색종이(27.5~30초)
+ * - 30초 흐름: 촛불 하나씩 켜기(0~10초) → 리듬 타기 + 음표(10~22초) → 촛불 끄기(22~24.5초) → 색종이(24.5~30초)
+ *   (12/14: '생일 축하해!'를 2.5초 → 5.5초로 늘리려고 촛불 끄기·색종이를 3초 앞당김)
  * - 시간은 오디오 재생 위치 기준이라 일시 정지하면 장면도 멈춤
  * - 미리 듣기 길이가 30초가 아니어도 비율로 맞춤
  */
@@ -93,19 +94,21 @@
   // 같은 값이면 늘 같은 난수 (매 프레임 위치가 튀지 않게)
   const rand = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
+  const BLOW_AT = 22;    // 촛불 끄기 시작 (초)
+  const PARTY_AT = 24.5; // 색종이·'생일 축하해!' 시작 (초) → 30초까지 5.5초
   /** 30초 기준 시간 T로 지금 단계 계산 */
   function phaseOf(T, started) {
     if (!started) return 'idle';
     if (T < 10) return 'light';
-    if (T < 25) return 'groove';
-    if (T < 27.5) return 'blow';
+    if (T < BLOW_AT) return 'groove';
+    if (T < PARTY_AT) return 'blow';
     return 'party';
   }
   function litCount(phase, T) {
     if (phase === 'idle') return 0;
     if (phase === 'light') return Math.min(4, Math.floor(T / 2) + 1);
     if (phase === 'groove') return 4;
-    if (phase === 'blow') return Math.max(0, 4 - (Math.floor((T - 25) / 0.5) + 1));
+    if (phase === 'blow') return Math.max(0, 4 - (Math.floor((T - BLOW_AT) / 0.5) + 1));
     return 0;
   }
 
@@ -210,7 +213,7 @@
           px(ctx, '#ff9a3c', X + (flick ? 1 : -1), cakeY - 5);
           px(ctx, '#fff3d6', X, cakeY - 5);
         } else if (phase === 'blow' && i >= lit) { // 막 꺼진 초: 연기 한 줄
-          const up = ((T - 25) * 6) % 4;
+          const up = ((T - BLOW_AT) * 6) % 4;
           px(ctx, 'rgba(246,220,174,.45)', X, cakeY - 6 - up);
         }
       });
@@ -228,7 +231,7 @@
       }
       if (phase === 'blow') sprite = CAT_BLOW;
       if (phase === 'party') { // 신나서 폴짝 + 모자 던지기
-        const p = T - 27.5;
+        const p = T - PARTY_AT;
         my -= reduced ? 2 : Math.round(Math.abs(Math.sin(p * 5)) * 3);
         hatLift = Math.round(Math.min(10, p * 8));
       }
@@ -239,7 +242,7 @@
 
       // 5) 촛불 끄는 바람: 마스코트 입에서 케이크 쪽으로
       if (phase === 'blow') {
-        const p = (T - 25) / 2.5;
+        const p = (T - BLOW_AT) / 2.5;
         for (let i = 0; i < 3; i++) {
           const q = (p * 1.6 + i * 0.18) % 1;
           const wx = mx + 20 + (cakeX - mx - 18) * q;
@@ -263,9 +266,9 @@
         }
       }
 
-      // 7) 색종이: 마지막 2.5초
+      // 7) 색종이: 마지막 5.5초 (12/14: 2.5초 → 5.5초. 끝까지 내리도록 떨어지는 속도를 2.5/5.5로 늦춤)
       if (phase === 'party') {
-        const p = T - 27.5;
+        const p = (T - PARTY_AT) * (2.5 / (30 - PARTY_AT));
         const colors = [PAL.h, PAL.c, PAL.w, '#e8b45a', PAL.y];
         for (let i = 0; i < 46; i++) {
           const x = vx0 + rand(i) * (vx1 - vx0) + Math.sin(p * 4 + i) * 2;
@@ -292,8 +295,8 @@
         if (phase === 'still') text = L.noPreview;
         else if (phase === 'idle') text = st.preview === null ? L.finding : L.idle;
         else {
-          // 0초 날짜 → 6초 가수·곡명 → 12초 국가·유형(설명 없으면 건너뜀) → 18초 같은 날 → 25초 촛불 → 27.5초 축하
-          const seq = [[0, L.l1], [6, L.l2], [12, L.meta], [18, L.l3], [25, L.l4], [27.5, L.l5]];
+          // 0초 날짜 → 6초 가수·곡명 → 12초 국가(없으면 건너뜀) → 18초 같은 날 → 22초 촛불 → 24.5초 축하 (5.5초)
+          const seq = [[0, L.l1], [6, L.l2], [12, L.meta], [18, L.l3], [BLOW_AT, L.l4], [PARTY_AT, L.l5]];
           for (const [at, s] of seq) if (T >= at && s) { text = s; start = at; }
         }
         const chars = Array.from(text || '');
