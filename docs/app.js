@@ -34,10 +34,10 @@ const REGIONS = {
   us: { label: '미국', flag: '🇺🇸', code: 'US' },
   kr: { label: '한국', flag: '🇰🇷', code: 'KR' },
   jp: { label: '일본', flag: '🇯🇵', code: 'JP' },
-  eu: { label: '유럽', flag: '🇪🇺', code: 'EU' },
+  etc: { label: '그 외', flag: '🌐', code: 'ETC' }, // 12/14: 유럽 → '그 외' (미국·한국·일본이 아닌 곡 + 국가 정보 없는 곡)
 };
 const COUNTRY_TO_REGION = { Q30: 'us', Q884: 'kr', Q18097: 'kr', Q17: 'jp' };
-// 유럽: 국가 항목의 '대륙'(P30)이 유럽(Q46)이면 유럽으로 분류 (영국 포함)
+// 그 외: 위 세 나라가 아닌 곡(유럽 포함)과 국가 정보가 없는 곡 (12/14)
 
 /* ---------- 언어 (12/8: 한국어 / 영어 버전) ----------
  * 화면 문구는 모두 STR에서 가져옴. 정적 HTML은 data-i18n(내용)·data-i18n-attr(속성)로 표시
@@ -55,8 +55,8 @@ const STR = {
     submit: '탄생곡 찾기', share: '결과 공유하기', again: '다른 날짜 찾기',
     exploreTitle: '다른 곡 더 찾아보기', regionLegend: '국가별 보기',
     footer: '곡 정보: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> (CC0, <a href="https://qlever.dev" target="_blank" rel="noopener">QLever</a>로 조회) · 앨범 이미지·미리 듣기: <a href="https://performance-partners.apple.com/search-api" target="_blank" rel="noopener">Apple iTunes Search API</a> · 아이콘: <a href="https://simpleicons.org" target="_blank" rel="noopener">Simple Icons</a> · 픽셀 글꼴: <a href="https://galmuri.quiple.dev" target="_blank" rel="noopener">Galmuri</a> (OFL)<br>Wikidata에 일(日) 단위 발매일이 등록된 곡·앨범만 찾을 수 있어요.',
-    region: { all: '전체', us: '미국', kr: '한국', jp: '일본', eu: '유럽' },
-    regionAdj: { us: '미국 ', kr: '한국 ', jp: '일본 ', eu: '유럽 ' },
+    region: { all: '전체', us: '미국', kr: '한국', jp: '일본', etc: '그 외' },
+    regionAdj: { us: '미국 ', kr: '한국 ', jp: '일본 ', etc: '그 외 ' },
     types: { Q7366: '노래', Q134556: '싱글', Q169930: 'EP', Q208569: '정규 앨범', Q482994: '앨범' },
     date: (y, m, d) => `${y}년 ${m}월 ${d}일`,
     errEmpty: '연, 월, 일을 모두 입력해 주세요.',
@@ -88,7 +88,7 @@ const STR = {
     party4: '자, 촛불 끄자. 후—',
     party5: '생일 축하해!',
     // 12/10: 곡 설명 대사는 '싱글' 같은 유형 없이 나라만 ("한국에서 싱글로 나왔어." → "한국 노래야.")
-    partyFrom: { us: '미국', kr: '한국', jp: '일본', eu: '유럽' },
+    partyFrom: { us: '미국', kr: '한국', jp: '일본' }, // '그 외' 곡은 나라 대사 없음
     partyCountry: (from) => `${from}에서 발매됐어!`, // 다음 대사 '…태어난 노래야'와 '노래야'가 겹치지 않게
     partyNoPreview: (date, from) => `${date}에 나온 ${from ? `${from} ` : ''}노래야. 생일 축하해!`,
     // 12/10: '전곡 듣기' → 여기서 들려주는 게 아니라 앱으로 연결만 한다는 뜻으로
@@ -119,8 +119,8 @@ const STR = {
     submit: 'Find my song', share: 'Share', again: 'Try another date',
     exploreTitle: 'More songs from that day', regionLegend: 'Filter by country',
     footer: 'Song data: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> (CC0, via <a href="https://qlever.dev" target="_blank" rel="noopener">QLever</a>) · Album art & previews: <a href="https://performance-partners.apple.com/search-api" target="_blank" rel="noopener">Apple iTunes Search API</a> · Icons: <a href="https://simpleicons.org" target="_blank" rel="noopener">Simple Icons</a> · Pixel font: <a href="https://galmuri.quiple.dev" target="_blank" rel="noopener">Galmuri</a> (OFL)<br>Only songs and albums with an exact release date on Wikidata can be found.',
-    region: { all: 'All', us: 'United States', kr: 'Korea', jp: 'Japan', eu: 'Europe' },
-    regionAdj: { us: 'US ', kr: 'Korean ', jp: 'Japanese ', eu: 'European ' },
+    region: { all: 'All', us: 'United States', kr: 'Korea', jp: 'Japan', etc: 'Other' },
+    regionAdj: { us: 'US ', kr: 'Korean ', jp: 'Japanese ', etc: 'other-country ' },
     types: { Q7366: 'Song', Q134556: 'Single', Q169930: 'EP', Q208569: 'Studio album', Q482994: 'Album' },
     date: (y, m, d) => `${monthEn(m)} ${d}, ${y}`,
     errEmpty: 'Please enter the year, month and day.',
@@ -149,8 +149,8 @@ const STR = {
     party3Near: 'It came out closest to your day.',
     party4: "Let's blow out the candles. Whoosh—",
     party5: 'Happy birthday!',
-    partyFrom: { us: 'an American', kr: 'a Korean', jp: 'a Japanese', eu: 'a European' },
-    partyPlace: { us: 'the US', kr: 'Korea', jp: 'Japan', eu: 'Europe' },
+    partyFrom: { us: 'an American', kr: 'a Korean', jp: 'a Japanese' },
+    partyPlace: { us: 'the US', kr: 'Korea', jp: 'Japan' },
     partyCountry: (from) => `Released in ${from}!`,
     partyNoPreview: (date, from) => `${from ? from[0].toUpperCase() + from.slice(1) : 'A'} song from ${date}. Happy birthday!`,
     listen: 'Listen on↗', apple: 'Listen on Apple Music', spotify: 'Find on Spotify', youtube: 'Watch on YouTube',
@@ -408,7 +408,7 @@ async function fetchRegions(ids) {
   for (const r of results.flatMap((d) => d.results.bindings)) {
     const id = qid(r.item.value);
     const src = Number(r.src.value);
-    const reg = COUNTRY_TO_REGION[qid(r.c.value)] || (r.eu ? 'eu' : 'etc');
+    const reg = COUNTRY_TO_REGION[qid(r.c.value)] || 'etc';
     if (!(id in best) || src < best[id]) { best[id] = src; out[id] = new Set(); }
     if (src === best[id]) out[id].add(reg);
   }
@@ -416,29 +416,24 @@ async function fetchRegions(ids) {
 }
 
 function regionQuery(ids) {
-  return `SELECT ?item ?c ?src ?eu WHERE {
+  return `SELECT ?item ?c ?src WHERE {
   hint:Query hint:optimizer "None" .
   VALUES ?item { ${ids.map((id) => `wd:${id}`).join(' ')} }
   { ?item wdt:P495 ?c . BIND(1 AS ?src) }
   UNION { ?item wdt:P175 ?a . ?a wdt:P495 ?c . BIND(2 AS ?src) }
   UNION { ?item wdt:P175 ?a . ?a wdt:P27 ?c . BIND(3 AS ?src) }
-  OPTIONAL { ?c wdt:P30 wd:Q46 . BIND(true AS ?eu) }
 }`;
 }
 
 /** 날짜 ±FALLBACK_DAYS일(미래 제외)의 곡 원본 + 국가 분류 조회 */
 /**
- * 4개 국가(미국·한국·일본·유럽) 곡만 남기고, 곡마다 국가를 하나로 정함 (12/10 요청: 4개 국가 합계 = 전체)
- * - 어느 국가에도 속하지 않는 곡(기타)은 결과·곡 수에서 모두 뺌
- * - 여러 국가에 걸친 곡(합작 등)은 미국 → 한국 → 일본 → 유럽 순으로 하나만
+ * 곡마다 국가를 하나로 정함 (12/10: 국가별 합계 = 전체)
+ * - 12/14: 곡은 빼지 않음. 대표곡·'전체'는 모든 곡에서 고름 (4개국만 남기면 그날 곡이 사라지는 날이 생김)
+ * - 여러 국가에 걸친 곡(합작 등)은 미국 → 한국 → 일본 순으로 하나만, 셋 다 아니면(유럽·기타 나라·국가 정보 없음) '그 외'
  */
-const MAIN_REGIONS = Object.keys(REGIONS).filter((k) => k !== 'all');
-function keepMainRegions(raw) {
-  const all = [];
-  for (const s of raw.all) {
-    const main = MAIN_REGIONS.find((k) => s.regions.has(k));
-    if (main) all.push({ ...s, regions: new Set([main]) });
-  }
+const MAIN_REGIONS = ['us', 'kr', 'jp'];
+function oneRegion(raw) {
+  const all = raw.all.map((s) => ({ ...s, regions: new Set([MAIN_REGIONS.find((k) => s.regions.has(k)) || 'etc']) }));
   return { ...raw, all };
 }
 
@@ -453,14 +448,14 @@ async function fetchRaw(iso) {
   // 저장 키에 마지막 날짜를 넣음: 최근 날짜는 하루 지나면 범위가 늘어나므로 새로 조회
   const cacheKey = `raw:${iso}:${dates[dates.length - 1]}`;
   const saved = cacheGet(cacheKey);
-  if (saved?.all) return keepMainRegions(restoreRaw(saved));
+  if (saved?.all) return oneRegion(restoreRaw(saved));
   const data = await sparql(buildQuery(dates));
   const all = groupRows(data.results.bindings);
   const regions = await fetchRegions(all.map((s) => s.id));
   for (const s of all) s.regions = regions[s.id] || new Set();
   const raw = { iso, all };
   rememberRaw(cacheKey, raw);
-  return keepMainRegions(raw);
+  return oneRegion(raw);
 }
 
 /**
@@ -644,7 +639,7 @@ function escapeHtml(s) {
 }
 
 function regionBadge(song) {
-  const known = Object.keys(REGIONS).filter((k) => k !== 'all' && song.regions.has(k));
+  const known = Object.keys(REGIONS).filter((k) => k !== 'all' && k !== 'etc' && song.regions.has(k)); // '그 외'는 표시 안 함
   if (!known.length) return '';
   // 국가 코드를 연한 글씨로 (12/8: 동그라미 배지 → 텍스트)
   return known.map((k) => `<span title="${t('region')[k]}">${REGIONS[k].code}</span>`).join('');
@@ -754,7 +749,7 @@ function spotifySearchUrl(song) {
 }
 
 /* ---------- 파티 장면 (12/10 시안, party.js) ---------- */
-/** 곡의 나라 (미국·한국·일본·유럽 중 하나, 없으면 '') → 대사용 말 ("한국" / "a Korean") */
+/** 곡의 나라 (미국·한국·일본 중 하나, '그 외'면 '') → 대사용 말 ("한국" / "a Korean") */
 function partyFrom(song) {
   const k = [...song.regions].find((r) => r in STR[lang].partyFrom);
   return k ? t('partyFrom')[k] : '';
@@ -1240,7 +1235,8 @@ function initialLang(params) {
   els.picker.min = `${MIN_YEAR}-01-01`;
   const params = new URLSearchParams(location.search);
   setLang(initialLang(params), { redraw: false });
-  const c = params.get('country');
+  let c = params.get('country');
+  if (c === 'eu') c = 'etc'; // 12/14: 예전 유럽 탭 링크 → '그 외'
   if (c && c in REGIONS) {
     region = c;
     els.regionInputs.forEach((i) => { i.checked = i.value === c; });
