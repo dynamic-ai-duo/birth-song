@@ -1084,6 +1084,13 @@ function shareUrl(iso, reg = 'all', songId = null) {
   return url.toString();
 }
 
+/** 공유용 링크 (12/20): 날짜별 미리보기 페이지(d/0718/)를 거쳐 결과 화면으로 넘어감 → 붙여넣으면 그 날짜 썸네일이 뜸 */
+function previewUrl(iso, songId = null) {
+  const url = new URL(`d/${lang === 'en' ? 'en/' : ''}${iso.slice(5).replace('-', '')}/`, location.href); // 영어 화면은 영어 썸네일
+  url.search = new URL(shareUrl(iso, 'all', songId)).search;
+  return url.toString();
+}
+
 /** 버튼을 누른 순간 바로 복사 (권한 요청 없이 되는 방식). 성공하면 true */
 function copyText(str) {
   const ta = document.createElement('textarea');
@@ -1102,7 +1109,7 @@ function copyText(str) {
 async function share() {
   if (!lastResult) return;
   const top = lastResult.hero;
-  const url = shareUrl(lastResult.requested, 'all', top === lastResult.top ? null : top.id);
+  const url = previewUrl(lastResult.requested, top === lastResult.top ? null : top.id);
   const text = t('shareText', formatDate(lastResult.requested), artistNames(top, 2), songTitle(top));
   els.shareMsg.hidden = true;
   // 12/14: 휴대폰 공유창(navigator.share)은 쓰지 않고 모든 기기에서 바로 복사 (기기마다 동작이 같게)
