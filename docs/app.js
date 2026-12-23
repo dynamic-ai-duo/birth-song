@@ -15,7 +15,7 @@ const LABEL_LANGS = ['ko', 'en', 'mul', 'ja', 'zh', 'es', 'fr', 'de'];
 const ITUNES_ENDPOINT = 'https://itunes.apple.com/search';
 const MIN_YEAR = 1960;        // 12/10: 1900 → 1960. 1950년대 이전은 곡이 있는 날이 7% 이하라 대부분 결과 없음 (기획안 F1 참고)
 const FALLBACK_DAYS = 7;      // 결과가 없을 때 앞뒤로 찾아볼 범위(일)
-const MAX_SONGS = 10;         // 노출 개수: 유명한 순 상위 10개
+const MAX_SONGS = 10;         // 목록 노출 개수: 대표곡을 뺀 유명한 순 상위 10개 (12/23 결정: 대표곡 1 + 목록 10)
 const TIMEOUT_MS = 30000;   // Wikidata 첫 조회는 수 초~20초 걸리기도 함
 
 // 곡·앨범 유형 (Wikidata 항목 ID → 표시 이름). 앞쪽일수록 우선 표시
@@ -195,11 +195,20 @@ function setView(view) {
   window.scrollTo(0, 0);
 }
 /** 입력 화면으로. 입력 → 결과로 들어온 경우면 브라우저 뒤로 가기와 같게 (기록이 겹치지 않게) */
-function goInput({ clear = false } = {}) {
+let focusYearOnInput = false; // '다른 날짜 찾기'로 돌아갈 때만 연도칸 포커스 (브라우저 뒤로 가기는 제외)
+function goInput({ clear = false, focus = false } = {}) {
   if (clear) [els.year, els.month, els.day].forEach((i) => { i.value = ''; });
-  if (history.state?.fromInput) { history.back(); return; } // popstate에서 setView('input')
-  history.replaceState(null, '', region === 'all' ? location.pathname : `${location.pathname}?country=${region}`);
+  if (history.state?.fromInput) { focusYearOnInput = focus; history.back(); return; } // popstate에서 showInput()
+  history.replaceState(null, '', inputUrl());
+  showInput(focus);
+}
+/** 입력 화면 주소: date는 빼고, 고른 국가 탭은 country로 남긴다 */
+function inputUrl() {
+  return region === 'all' ? location.pathname : `${location.pathname}?country=${region}`;
+}
+function showInput(focus) {
   setView('input');
+  if (focus) els.year.focus({ preventScroll: true });
 }
 
 let lastResult = null;   // 대표곡 영역: { requested, shownDate, exact, songs, top, hero } (국가 '전체' 기준)
@@ -211,7 +220,7 @@ let region = 'all';      // 선택한 국가 필터
 /* ---------- 날짜 유틸 ---------- */
 
 const pad = (n) => String(n).padStart(2, '0');
-const toISO = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const toISO = (y, m, d) => `${String(y).padStart(4, '0')}-${pad(m)}-${pad(d)}`; // 연도도 4자리 (0994가 '994'가 되어 미래로 판정되지 않게)
 
 function todayLocal() {
   const now = new Date();
@@ -291,18 +300,27 @@ const SPARQL_SERVERS = [
   { name: 'Wikidata', ms: TIMEOUT_MS, url: (q) => `${WIKIDATA_ENDPOINT}?format=json&query=${encodeURIComponent(q)}` },
 ];
 
-/** SPARQL 조회: 앞 서버가 실패(시간 초과·오류)하면 다음 서버로 자동 재시도 */
-async function sparql(query) {
+/**
+ * SPARQL 조회: 앞 서버가 실패(시간 초과·오류)하면 다음 서버로 자동 재시도.
+ * start: 먼저 물어볼 서버 번호 (12/23: 국가 조회는 날짜 조회에 성공한 서버부터. 실패하면 나머지 서버로)
+ * @returns {{ data, server }} server: 응답한 서버 번호
+ */
+async function sparqlFrom(query, start = 0) {
   let lastError;
-  for (const server of SPARQL_SERVERS) {
+  const order = SPARQL_SERVERS.map((_, i) => (start + i) % SPARQL_SERVERS.length);
+  for (const i of order) {
+    const server = SPARQL_SERVERS[i];
     try {
-      return await fetchWithTimeout(server.url(query), server.ms);
+      return { data: await fetchWithTimeout(server.url(query), server.ms), server: i };
     } catch (e) {
       lastError = e;
       console.warn(`${server.name} 조회 실패, 다음 서버로 재시도`, e);
     }
   }
   throw lastError;
+}
+async function sparql(query) {
+  return (await sparqlFrom(query)).data;
 }
 
 /* ----- 브라우저 저장 (12/9): 한 번 찾은 날짜·곡 이름은 다시 조회하지 않음 ----- */
@@ -399,11 +417,11 @@ async function fetchLabels(ids) {
  * 곡별 국가 분류 { Q123: Set(['kr']) }.
  * 날짜 조회 쿼리에 붙이면 40초 넘게 걸려서, 곡 ID 목록으로 따로 조회 (약 1초)
  */
-async function fetchRegions(ids) {
+async function fetchRegions(ids, start = 0) {
   const out = {};
   const chunks = [];
   for (let i = 0; i < ids.length; i += 250) chunks.push(ids.slice(i, i + 250)); // 주소 길이 제한 대비
-  const results = await Promise.all(chunks.map((chunk) => sparql(regionQuery(chunk))));
+  const results = await Promise.all(chunks.map(async (chunk) => (await sparqlFrom(regionQuery(chunk), start)).data));
   const best = {}; // 곡별로 가장 우선순위 높은 출처의 국가만 사용
   for (const r of results.flatMap((d) => d.results.bindings)) {
     const id = qid(r.item.value);
@@ -449,9 +467,9 @@ async function fetchRaw(iso) {
   const cacheKey = `raw:${iso}:${dates[dates.length - 1]}`;
   const saved = cacheGet(cacheKey);
   if (saved?.all) return oneRegion(restoreRaw(saved));
-  const data = await sparql(buildQuery(dates));
+  const { data, server } = await sparqlFrom(buildQuery(dates));
   const all = groupRows(data.results.bindings);
-  const regions = await fetchRegions(all.map((s) => s.id));
+  const regions = await fetchRegions(all.map((s) => s.id), server); // 날짜 조회에 성공한 서버로 먼저
   for (const s of all) s.regions = regions[s.id] || new Set();
   const raw = { iso, all };
   rememberRaw(cacheKey, raw);
@@ -519,7 +537,7 @@ async function pickSongs(raw, reg, onlyDate = null) {
           enArtists: artists.map((a) => a.en),
         };
       })
-      .slice(0, MAX_SONGS);
+      .slice(0, MAX_SONGS + 1); // 대표곡 1곡 + 목록 최대 10곡
   }
 
   return { requested: iso, region: reg, shownDate, exact: shownDate === iso, songs };
@@ -561,8 +579,11 @@ async function previewFirst(r) {
 async function findMedia(song, artist) {
   const term = `${artist} ${song.enTitle}`.trim();
   if (!term) return null;
+  // 가수 정보가 없으면 가수 비교 대신 곡명(앨범명)이 정확히 같은 결과만 쓴다 (다른 가수의 같은 제목 곡이 잡히지 않게)
+  const sameTitle = (name) => !!norm(name) && norm(name) === norm(song.enTitle);
+  const byArtist = (r, name) => (artist ? looseMatch(r.artistName, artist) : sameTitle(name));
   if (song.isSong) {
-    const hit = (await itunesSearch(term, 'song')).find((r) => looseMatch(r.artistName, artist));
+    const hit = (await itunesSearch(term, 'song')).find((r) => byArtist(r, r.trackName));
     if (!hit) return null;
     return {
       image: (hit.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
@@ -570,10 +591,10 @@ async function findMedia(song, artist) {
       preview: hit.previewUrl || null,
     };
   }
-  const album = (await itunesSearch(term, 'album')).find((r) => looseMatch(r.artistName, artist));
+  const album = (await itunesSearch(term, 'album')).find((r) => byArtist(r, r.collectionName));
   if (!album) return null;
   const track = (await itunesSearch(term, 'song')).find((r) =>
-    r.collectionId === album.collectionId || (looseMatch(r.artistName, artist) && looseMatch(r.collectionName, song.enTitle)));
+    r.collectionId === album.collectionId || (artist && looseMatch(r.artistName, artist) && looseMatch(r.collectionName, song.enTitle)));
   return {
     image: (album.artworkUrl100 || '').replace('100x100bb', '600x600bb'),
     link: album.collectionViewUrl,
@@ -893,7 +914,7 @@ function renderSong(song, rank) {
       </span>
       <span class="pick-hint" aria-hidden="true">›</span>
     </button>`;
-  li.querySelector('button').addEventListener('click', () => selectHero(song));
+  li.querySelector('button').addEventListener('click', (e) => { if (!tapsBlocked(e)) selectHero(song, e); });
   getMedia(song).then((m) => {
     if (!m?.image) return;
     const cover = li.querySelector('.cover');
@@ -911,7 +932,7 @@ const LIST_PREVIEW = 3; // 목록은 처음에 3곡만, 나머지는 더보기
 /** 다른 곡 목록: 선택한 국가 기준, 지금 대표곡은 제외 */
 function renderList() {
   const r = listResult;
-  const others = r.songs.filter((s) => s.id !== lastResult.hero.id);
+  const others = r.songs.filter((s) => s.id !== lastResult.hero.id).slice(0, MAX_SONGS); // 대표곡을 뺀 최대 10곡
   const adj = r.region === 'all' ? '' : t('regionAdj')[r.region];
   els.songs.innerHTML = '';
   if (!others.length) {
@@ -936,7 +957,14 @@ function setListOpen(open) {
   els.more.textContent = open ? t('less') : t('more', rest);
 }
 
-function selectHero(song) {
+// 대표곡을 바꾼 직후 포스터로 부드럽게 스크롤하는 동안 같은 자리를 한 번 더 누르면(빠른 두 번 누름),
+// 스크롤로 그 자리에 올라온 다른 버튼(다른 날짜 찾기 등)이 눌린다. 0.8초 안의 같은 자리 누름만 무시한다
+let guard = null; // { x, y, until }: 첫 누름 위치와 무시할 시각
+const tapsBlocked = (e) => !!guard && performance.now() < guard.until
+  && Math.abs(e.clientX - guard.x) < 24 && Math.abs(e.clientY - guard.y) < 24;
+
+function selectHero(song, e) {
+  guard = e && e.detail !== 0 ? { x: e.clientX, y: e.clientY, until: performance.now() + 800 } : null;
   lastResult.hero = song;
   renderHero(song);
   renderList();
@@ -1168,7 +1196,7 @@ els.picker.addEventListener('change', () => {
   if (els.picker.value) { fillInputs(els.picker.value); showFormError(''); }
 });
 
-els.share.addEventListener('click', share);
+els.share.addEventListener('click', (e) => { if (!tapsBlocked(e)) share(); });
 els.more.addEventListener('click', () => setListOpen(els.more.getAttribute('aria-expanded') !== 'true'));
 els.audio.addEventListener('play', () => setPlaying(true));
 els.audio.addEventListener('pause', () => setPlaying(false));
@@ -1178,11 +1206,17 @@ els.audio.addEventListener('loadedmetadata', updateProgress);
 
 els.regionInputs.forEach((input) => input.addEventListener('change', onRegionChange));
 // '다른 날짜 찾기': 입력칸을 비우고 입력 화면으로
-els.again.addEventListener('click', () => { goInput({ clear: true }); els.year.focus(); });
+els.again.addEventListener('click', (e) => { if (!tapsBlocked(e)) goInput({ clear: true, focus: true }); });
 // 브라우저 뒤로·앞으로 가기: 주소에 날짜가 없으면 입력 화면, 있으면 그 날짜 결과
 window.addEventListener('popstate', () => {
   const q = new URLSearchParams(location.search).get('date');
-  if (!q) { requestSeq++; els.submit.disabled = false; LoadingScreen.hide(); setView('input'); return; }
+  if (!q) {
+    requestSeq++; els.submit.disabled = false; LoadingScreen.hide();
+    history.replaceState(history.state, '', inputUrl()); // 돌아간 입력 화면 주소에도 고른 국가 탭을 남긴다
+    showInput(focusYearOnInput);
+    focusYearOnInput = false;
+    return;
+  }
   if (lastResult && lastResult.requested === q) { setView('result'); els.result.hidden = false; return; }
   fillInputs(q);
   const v = validateDate(...q.split('-'));

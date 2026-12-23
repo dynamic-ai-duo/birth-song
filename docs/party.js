@@ -252,7 +252,7 @@
       }
 
       // 6) 음표: LP 양옆에서 피어올라 사라짐
-      if (phase === 'groove' || (reduced && phase === 'groove')) {
+      if (phase === 'groove' && !reduced) { // 동작 줄이기에서는 음표를 그리지 않음 (움직이는 요소)
         for (let i = 0; i < 6; i++) {
           const born = 10 + i * 2.4;
           const age = (T - born) % (2.4 * 6);
