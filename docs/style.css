@@ -550,3 +550,8 @@ html.look-b {
 .date-hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); word-break: keep-all; text-wrap: balance; } /* 좁은 화면에서 두 줄이 되면 줄 길이를 고르게 */
 .date-hint::before { content: '↔ '; color: var(--wine, var(--ink)); font-weight: 700; }
 .look-b .date-hint { font-family: var(--px); font-size: 11px; }
+
+/* 12/23: 없는 날짜 숫자를 받지 않을 때 칸을 살짝 흔듦 */
+@keyframes shake { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
+input.shake { animation: shake .3s; }
+@media (prefers-reduced-motion: reduce) { input.shake { animation: none; } }

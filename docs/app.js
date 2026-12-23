@@ -66,6 +66,8 @@ const STR = {
     errDay: (y, m, d, last) => `${y}년 ${m}월 ${d}일은 존재하지 않는 날짜예요. ${m}월은 ${last}일까지 있어요.`,
     errFuture: '아직 오지 않은 날짜예요. 오늘 이전 날짜를 입력해 주세요.',
     errMin: (y) => `${y}년 이후 날짜를 입력해 주세요.`,
+    hintYear: (min, max) => `연도는 ${min}~${max}년 사이로 입력해 주세요.`,
+    hintDay: (m, last) => (m ? `${m}월은 ${last}일까지 있어요.` : '일은 1~31 사이로 입력해 주세요.'),
     heroLabel: '나의 인생곡을 들어봐!', // 포스터 날짜 위 문구 (12/8: song for you! → 날짜·노래 맥락 강조)
     loading: '그날 나온 노래를 찾고 있어요… (처음 찾는 날짜는 10초 넘게 걸릴 수 있어요)',
     // 로딩 화면 문구 (12/10): 몇 초마다 바뀜
@@ -130,6 +132,8 @@ const STR = {
     errDay: (y, m, d, last) => `${monthEn(m)} ${d}, ${y} doesn’t exist. ${monthEn(m)} has ${last} days.`,
     errFuture: 'That date hasn’t come yet. Enter today or an earlier date.',
     errMin: (y) => `Please enter a date from ${y} onward.`,
+    hintYear: (min, max) => `Enter a year from ${min} to ${max}.`,
+    hintDay: (m, last) => (m ? `${monthEn(m)} has ${last} days.` : 'Enter a day from 1 to 31.'),
     heroLabel: 'listen to my life song!',
     loading: 'Looking for songs released that day… (a new date can take over 10 seconds)',
     loadingMsgs: ['Digging through the records', 'Pulling out that day’s LP', 'Dropping the needle', 'Dusting off the vinyl'],
@@ -240,7 +244,9 @@ function formatDate(iso) {
   return t('date', y, m, d);
 }
 const typeName = (song) => STR[lang].types[song.typeId] || '';
-const songTitle = (song) => (lang === 'en' ? song.enTitle : song.title) || song.title;
+// 곡명: EN 화면은 영어 이름. KO 화면은 한국 곡만 한국어 이름을 쓰고, 해외 곡은 원래(영어) 이름 (12/23)
+// Wikidata의 해외 곡 한국어 이름은 누군가 넣은 번역 제목인 경우가 많음 (예: Anytime You Need a Friend → '친구가 필요하면 언제든지')
+const songTitle = (song) => (lang === 'en' || !song.regions?.has('kr') ? song.enTitle : song.title) || song.title;
 // 가수명은 언어와 상관없이 영문 (12/8). 영문 이름이 없으면 있는 이름
 const artistNames = (song, n) => (song.enArtists.length ? song.enArtists : song.artists).slice(0, n).join(', ');
 
@@ -624,7 +630,13 @@ function getMedia(song) {
 
 /* ---------- 화면 ---------- */
 
+let hintFn = null; // 입력 중 안내(12/23)를 언어를 바꿔도 같은 내용으로 다시 그리기 위한 함수
+function showHint(fn) {
+  showFormError(fn());
+  hintFn = fn;
+}
 function showFormError(msg) {
+  hintFn = null;
   els.error.textContent = msg;
   els.error.hidden = !msg;
   [els.year, els.month, els.day].forEach((i) => i.setAttribute('aria-invalid', msg ? 'true' : 'false'));
@@ -1183,12 +1195,118 @@ els.form.addEventListener('submit', (e) => {
   search(v.iso);
 });
 
-[els.year, els.month, els.day].forEach((input) => {
+/* ----- 입력 단계에서 없는 날짜 막기 (12/23) -----
+ * 키를 누를 때마다 "이 숫자를 붙여도 있을 수 있는 날짜인가"를 보고, 아니면 받지 않는다.
+ * - 연: 1960~올해 안에 들 수 있는 앞자리만 (예: 18, 0 은 안 들어감)
+ * - 월: 2~9로 시작하면 한 자리로 확정해 일 칸으로. 1이면 0~2만, 0이면 1~9만 이어서 받음
+ * - 일: 그 달 마지막 날(연도를 모르면 2월은 29일)까지만. 첫 숫자로 더 이을 수 없으면 한 자리로 확정
+ * - 올해·이번 달이면 오늘 이후 날짜도 받지 않음
+ * 받지 않은 숫자가 있으면 칸을 살짝 흔들고 이유를 한 줄 보여 준다.
+ * 월을 나중에 바꿔 일이 넘치는 경우처럼 키 입력만으로 막을 수 없는 건 바로 오류 문구로 알린다.
+ */
+const dateParts = () => ({ y: els.year.value, m: els.month.value, d: els.day.value });
+function lastDayOf(y, m) {
+  const yy = y.length === 4 ? Number(y) : 2000; // 연도를 모르면 윤년으로 보고 2월 29일까지 허용
+  const today = todayLocal();
+  let last = new Date(Date.UTC(yy, Number(m) || 1, 0)).getUTCDate();
+  if (!m) last = 31;
+  if (Number(y) === today.y && Number(m) === today.m) last = Math.min(last, today.d);
+  return last;
+}
+function maxMonthOf(y) {
+  const today = todayLocal();
+  return Number(y) === today.y ? today.m : 12;
+}
+/** 칸별로 앞자리 p가 아직 있을 수 있는 값인지 */
+function prefixOk(field, p, { y, m }) {
+  if (field === 'year') {
+    const today = todayLocal();
+    return Number(p.padEnd(4, '9')) >= MIN_YEAR && Number(p.padEnd(4, '0')) <= today.y;
+  }
+  const max = field === 'month' ? maxMonthOf(y) : lastDayOf(y, m);
+  if (p.length === 1) return p === '0' || Number(p) <= max;
+  return Number(p) >= 1 && Number(p) <= max;
+}
+/** 앞자리 p로 값이 확정됐는지 (더 이어 붙일 수 있는 숫자가 없음) */
+function fieldDone(field, p, parts) {
+  if (field === 'year') return p.length === 4;
+  if (p.length >= 2) return true;
+  if (p === '0' || p === '') return false;
+  return Number(p) * 10 > (field === 'month' ? maxMonthOf(parts.y) : lastDayOf(parts.y, parts.m));
+}
+function rejectHint(field, parts, tried) {
+  const today = todayLocal();
+  if (field === 'year') return t('hintYear', MIN_YEAR, today.y);
+  if (field === 'month') {
+    if (Number(parts.y) === today.y && Number(tried) > today.m && Number(tried) <= 12) return t('errFuture');
+    return t('errMonth', Number(tried));
+  }
+  if (Number(parts.y) === today.y && Number(parts.m) === today.m && Number(tried) <= 31) return t('errFuture');
+  return t('hintDay', parts.m ? Number(parts.m) : 0, lastDayOf(parts.y, parts.m));
+}
+function shake(input) {
+  input.classList.remove('shake');
+  void input.offsetWidth; // 애니메이션 다시 시작
+  input.classList.add('shake');
+}
+/** 월·연을 나중에 바꿔 이미 넣은 일(또는 월)이 넘치면 바로 알린다 */
+function crossCheck() {
+  const msg = crossCheckMsg();
+  if (msg) showHint(crossCheckMsg); else showFormError('');
+}
+function crossCheckMsg() {
+  const { y, m, d } = dateParts();
+  const today = todayLocal();
+  if (m && Number(m) > maxMonthOf(y)) return Number(m) > 12 ? t('errMonth', Number(m)) : t('errFuture');
+  if (m && d && Number(d) > lastDayOf(y, m)) {
+    const realLast = new Date(Date.UTC(y.length === 4 ? Number(y) : 2000, Number(m), 0)).getUTCDate();
+    if (Number(d) <= realLast) return t('errFuture');
+    return y.length === 4 ? t('errDay', Number(y), Number(m), Number(d), realLast) : t('hintDay', Number(m), realLast);
+  }
+  if (y.length === 4 && Number(y) < MIN_YEAR) return t('errMin', MIN_YEAR);
+  if (y.length === 4 && Number(y) > today.y) return t('errFuture');
+  return '';
+}
+const FIELDS = [['year', () => els.year], ['month', () => els.month], ['day', () => els.day]];
+FIELDS.forEach(([field, el], idx) => {
+  const input = el();
   input.addEventListener('input', () => {
-    input.value = input.value.replace(/\D/g, '');
-    if (input.value.length === Number(input.maxLength) && input !== els.day) {
-      (input === els.year ? els.month : els.day).focus();
+    const typed = input.value.replace(/\D/g, '');
+    let kept = '';
+    let carry = '';
+    let rejected = null;
+    const parts = dateParts();
+    for (const ch of typed) {
+      if (fieldDone(field, kept, parts)) { // 확정된 뒤 숫자는 다음 칸으로 (마지막 칸이면 받지 않음)
+        if (idx < FIELDS.length - 1) carry += ch;
+        else if (rejected === null) rejected = kept + ch;
+        continue;
+      }
+      if (prefixOk(field, kept + ch, parts)) kept += ch;
+      else if (rejected === null) rejected = kept + ch;
     }
+    input.value = kept;
+    const next = FIELDS[idx + 1]?.[1]();
+    if (rejected !== null) {
+      shake(input);
+      showHint(() => rejectHint(field, parts, rejected));
+    } else {
+      crossCheck();
+    }
+    if (next && fieldDone(field, kept, dateParts())) {
+      next.focus();
+      if (carry) { next.value = carry; next.dispatchEvent(new Event('input')); }
+    }
+  });
+  input.addEventListener('animationend', () => input.classList.remove('shake'));
+  // 붙여넣기는 칸 길이 제한(maxlength)에 잘리기 전에 받아서, 넘치는 숫자를 다음 칸으로 나눈다 (F1-25)
+  input.addEventListener('paste', (e) => {
+    const text = e.clipboardData?.getData('text') || '';
+    if (!text) return;
+    e.preventDefault();
+    const { selectionStart: a = input.value.length, selectionEnd: b = input.value.length } = input;
+    input.value = input.value.slice(0, a) + text + input.value.slice(b);
+    input.dispatchEvent(new Event('input'));
   });
 });
 
@@ -1218,9 +1336,17 @@ window.addEventListener('popstate', () => {
     return;
   }
   if (lastResult && lastResult.requested === q) { setView('result'); els.result.hidden = false; return; }
-  fillInputs(q);
   const v = validateDate(...q.split('-'));
-  if (!v.error) search(v.iso);
+  if (v.error) {
+    // 없는 날짜 주소(예: ?date=1994-13-18)로 들어왔다가 고쳐 조회한 뒤 돌아온 경우: 결과 화면에 멈추지 않고 입력 화면으로 (12/23)
+    requestSeq++; els.submit.disabled = false; LoadingScreen.hide();
+    if (focusYearOnInput) { history.replaceState(history.state, '', inputUrl()); showInput(true); } // 다른 날짜 찾기: 빈 칸 + 포커스
+    else { fillInputs(q); showInput(false); showFormError(v.error); } // 브라우저 뒤로 가기: 그 주소의 날짜와 오류
+    focusYearOnInput = false;
+    return;
+  }
+  fillInputs(q);
+  search(v.iso);
 });
 
 /* ----- 언어 바꾸기 ----- */
@@ -1244,7 +1370,8 @@ function setLang(next, { redraw = true } = {}) {
   applyStaticText();
   if (!redraw) return;
   // 지금 보이는 화면을 새 언어로 다시 그림 (재생 중이던 미리 듣기는 멈춤)
-  if (!els.error.hidden) {
+  if (!els.error.hidden && hintFn) showHint(hintFn);
+  else if (!els.error.hidden) {
     const v = validateDate(els.year.value, els.month.value, els.day.value);
     showFormError(v.error || '');
   }
