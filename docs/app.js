@@ -54,7 +54,7 @@ const STR = {
     dateLegend: '날짜 입력', year: '연', month: '월', day: '일', calendar: '달력에서 선택',
     submit: '탄생곡 찾기', share: '결과 공유하기', again: '다른 날짜 찾기',
     exploreTitle: '다른 곡 더 찾아보기', regionLegend: '국가별 보기',
-    footer: '곡 정보: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> (CC0, <a href="https://qlever.dev" target="_blank" rel="noopener">QLever</a>로 조회) · 앨범 이미지·미리 듣기: <a href="https://performance-partners.apple.com/search-api" target="_blank" rel="noopener">Apple iTunes Search API</a> · 아이콘: <a href="https://simpleicons.org" target="_blank" rel="noopener">Simple Icons</a> · 픽셀 글꼴: <a href="https://galmuri.quiple.dev" target="_blank" rel="noopener">Galmuri</a> (OFL)<br>Wikidata에 일(日) 단위 발매일이 등록된 곡·앨범만 찾을 수 있어요.',
+    footer: '곡 정보: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> (CC0, <a href="https://qlever.dev" target="_blank" rel="noopener">QLever</a>로 조회) · 앨범 이미지·미리 듣기: <a href="https://performance-partners.apple.com/search-api" target="_blank" rel="noopener">Apple iTunes Search API</a> · 아이콘: <a href="https://simpleicons.org" target="_blank" rel="noopener">Simple Icons</a> · 픽셀 글꼴: <a href="https://galmuri.quiple.dev" target="_blank" rel="noopener">Galmuri</a> (OFL)<br>Wikidata에 일(日) 단위 발매일이 등록된 곡·앨범만 찾을 수 있어요.<br>방문 수와 버튼 사용 같은 이용 통계를 모아요. 입력한 날짜는 보내지 않아요.',
     region: { all: '전체', us: '미국', kr: '한국', jp: '일본', etc: '그 외' },
     regionAdj: { us: '미국 ', kr: '한국 ', jp: '일본 ', etc: '그 외 ' },
     types: { Q7366: '노래', Q134556: '싱글', Q169930: 'EP', Q208569: '정규 앨범', Q482994: '앨범' },
@@ -120,7 +120,7 @@ const STR = {
     dateLegend: 'Enter a date', year: 'Year', month: 'Month', day: 'Day', calendar: 'Pick from calendar',
     submit: 'Find my song', share: 'Share', again: 'Try another date',
     exploreTitle: 'More songs from that day', regionLegend: 'Filter by country',
-    footer: 'Song data: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> (CC0, via <a href="https://qlever.dev" target="_blank" rel="noopener">QLever</a>) · Album art & previews: <a href="https://performance-partners.apple.com/search-api" target="_blank" rel="noopener">Apple iTunes Search API</a> · Icons: <a href="https://simpleicons.org" target="_blank" rel="noopener">Simple Icons</a> · Pixel font: <a href="https://galmuri.quiple.dev" target="_blank" rel="noopener">Galmuri</a> (OFL)<br>Only songs and albums with an exact release date on Wikidata can be found.',
+    footer: 'Song data: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> (CC0, via <a href="https://qlever.dev" target="_blank" rel="noopener">QLever</a>) · Album art & previews: <a href="https://performance-partners.apple.com/search-api" target="_blank" rel="noopener">Apple iTunes Search API</a> · Icons: <a href="https://simpleicons.org" target="_blank" rel="noopener">Simple Icons</a> · Pixel font: <a href="https://galmuri.quiple.dev" target="_blank" rel="noopener">Galmuri</a> (OFL)<br>Only songs and albums with an exact release date on Wikidata can be found.<br>We collect usage stats such as visits and button taps. The dates you enter are never sent.',
     region: { all: 'All', us: 'United States', kr: 'Korea', jp: 'Japan', etc: 'Other' },
     regionAdj: { us: 'US ', kr: 'Korean ', jp: 'Japanese ', etc: 'other-country ' },
     types: { Q7366: 'Song', Q134556: 'Single', Q169930: 'EP', Q208569: 'Studio album', Q482994: 'Album' },
@@ -1112,6 +1112,15 @@ async function onRegionChange() {
   }
 }
 
+/* ---------- 이용 통계 (12/28, Umami) ---------- */
+
+/** 버튼 사용 기록. 날짜·곡 같은 내용은 넣지 않고 이름만 보냄.
+ *  통계 스크립트는 defer라 app.js보다 늦게 준비될 수 있음 → 아직 없으면 페이지 로드가 끝난 뒤 보냄 */
+function track(name) {
+  const send = () => { try { window.umami?.track(name); } catch { /* 통계 실패는 무시 */ } };
+  if (window.umami) send(); else addEventListener('load', send, { once: true });
+}
+
 /* ---------- 공유 (F3) ---------- */
 
 function shareUrl(iso, reg = 'all', songId = null) {
@@ -1152,6 +1161,7 @@ async function share() {
   const url = previewUrl(lastResult.requested, top === lastResult.top ? null : top.id);
   const text = t('shareText', formatDate(lastResult.requested), artistNames(top, 2), songTitle(top));
   els.shareMsg.hidden = true;
+  track('share'); // 공유 버튼 누름
   // 12/14: 휴대폰 공유창(navigator.share)은 쓰지 않고 모든 기기에서 바로 복사 (기기마다 동작이 같게)
   // 12/10: 클립보드 권한이 막힌 브라우저에서 링크 상자가 뜨던 문제 → 권한 없이 되는 복사를 먼저 시도해 바로 복사되게
   if (copyText(`${text}\n${url}`)) {
@@ -1192,6 +1202,7 @@ els.form.addEventListener('submit', (e) => {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   // 입력 화면 → 결과 화면: 기록을 하나 쌓음 (뒤로 가기 = 입력 화면)
   if (document.body.dataset.view === 'input') history.pushState({ fromInput: true }, '', shareUrl(v.iso, region));
+  track('search'); // 「탄생곡 찾기」로 조회 (날짜는 안 보냄)
   search(v.iso);
 });
 
@@ -1402,6 +1413,11 @@ function initialLang(params) {
     region = c;
     els.regionInputs.forEach((i) => { i.checked = i.value === c; });
   }
+  // 공유 링크(d/0718/)를 거쳐 들어온 방문: 미리보기 페이지가 이 페이지로 넘겨 주므로 직전 주소가 같은 사이트의 d/…
+  try {
+    const ref = new URL(document.referrer);
+    if (ref.origin === location.origin && /\/d\/(en\/)?\d{4}\/$/.test(ref.pathname)) track('share-visit');
+  } catch { /* 직전 주소 없음 */ }
   const q = params.get('date');
   if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) {
     fillInputs(q);
