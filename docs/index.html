@@ -124,5 +124,16 @@
   <script src="party.js?v=80"></script>
   <script src="loading.js?v=80"></script>
   <script src="app.js?v=80"></script>
+  <!-- 방문 통계 백업 (12/30, Cloudflare Web Analytics): 방문 수만 셈. 실제 사이트 주소에서만 불러옴. 주소의 ?date=… 는 Cloudflare 스크립트가 빼고 보냄 → 생일은 기록되지 않음
+       spa: false = 화면이 바뀔 때마다가 아니라 페이지를 열 때 한 번만 셈 -->
+  <script>
+    if (location.hostname === 'birth-song.dynamic-ai-duo.workers.dev') {
+      const cf = document.createElement('script');
+      cf.type = 'module';
+      cf.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+      cf.dataset.cfBeacon = '{"token": "19029d520b324a0d97227029426fccf2", "spa": false}';
+      document.body.append(cf);
+    }
+  </script>
 </body>
 </html>
